@@ -7,6 +7,7 @@ struct LibraryView: View {
 
     let section: SidebarSection
     @Bindable var viewModel: LibraryViewModel
+    var onInstall: (MinecraftInstance) -> Void = { _ in }
 
     private var displayedInstances: [MinecraftInstance] {
         viewModel.filteredInstances(for: section)
@@ -26,6 +27,7 @@ struct LibraryView: View {
                         instances: displayedInstances,
                         selectedInstanceID: $viewModel.selectedInstanceID,
                         onPlay: { viewModel.requestLaunch($0) },
+                        onInstall: onInstall,
                         onEdit: { viewModel.instanceBeingEdited = $0 },
                         onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
                         onRequestDelete: { viewModel.instancePendingDeletion = $0 }
@@ -35,6 +37,7 @@ struct LibraryView: View {
                         instances: displayedInstances,
                         selectedInstanceID: $viewModel.selectedInstanceID,
                         onPlay: { viewModel.requestLaunch($0) },
+                        onInstall: onInstall,
                         onEdit: { viewModel.instanceBeingEdited = $0 },
                         onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
                         onRequestDelete: { viewModel.instancePendingDeletion = $0 }
@@ -65,6 +68,17 @@ struct LibraryView: View {
                     Label("Sort", systemImage: "arrow.up.arrow.down")
                 }
                 .help("Sort instances")
+
+                Button {
+                    if let selected = viewModel.selectedInstance {
+                        onInstall(selected)
+                    }
+                } label: {
+                    Label("Install", systemImage: "arrow.down.circle")
+                }
+                .disabled(viewModel.selectedInstance == nil)
+                .keyboardShortcut("i", modifiers: .command)
+                .help("Install or verify files for selected instance")
 
                 Button {
                     if let selected = viewModel.selectedInstance {

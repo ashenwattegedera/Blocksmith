@@ -48,7 +48,7 @@ enum DownloadItemStatus: Sendable, Equatable {
 struct DownloadItem: Identifiable, Sendable, Equatable {
     let id: UUID
     let title: String
-    let subtitle: String
+    var subtitle: String
     var bytesReceived: Int64
     var totalBytes: Int64?
     var status: DownloadItemStatus

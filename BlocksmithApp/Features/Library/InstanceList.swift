@@ -6,6 +6,7 @@ struct InstanceList: View {
     let instances: [MinecraftInstance]
     @Binding var selectedInstanceID: UUID?
     let onPlay: (MinecraftInstance) -> Void
+    var onInstall: (MinecraftInstance) -> Void = { _ in }
     let onEdit: (MinecraftInstance) -> Void
     let onOpenFolder: (MinecraftInstance) -> Void
     let onRequestDelete: (MinecraftInstance) -> Void
@@ -68,6 +69,7 @@ struct InstanceList: View {
                     }
                     .instanceContextMenu(
                         onPlay: { onPlay(instance) },
+                        onInstall: { onInstall(instance) },
                         onEdit: { onEdit(instance) },
                         onOpenFolder: { onOpenFolder(instance) },
                         onRequestDelete: { onRequestDelete(instance) }

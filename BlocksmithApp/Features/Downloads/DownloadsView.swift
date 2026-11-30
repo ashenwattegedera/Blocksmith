@@ -6,12 +6,17 @@ struct DownloadsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !viewModel.items.isEmpty {
+            if viewModel.isInstalling || !viewModel.items.isEmpty || viewModel.errorMessage != nil {
                 batchSummaryBar
                 Divider()
             }
 
-            if viewModel.filteredItems.isEmpty {
+            if let errorMessage = viewModel.errorMessage {
+                errorBanner(message: errorMessage)
+                Divider()
+            }
+
+            if viewModel.filteredItems.isEmpty && !viewModel.isInstalling {
                 emptyStateView
             } else {
                 ScrollView {
@@ -41,7 +46,7 @@ struct DownloadsView: View {
                 Button("Cancel All") {
                     viewModel.cancelAll()
                 }
-                .disabled(viewModel.activeCount == 0)
+                .disabled(!viewModel.isInstalling && viewModel.activeCount == 0)
 
                 Button("Clear Finished") {
                     viewModel.clearCompleted()
@@ -55,8 +60,8 @@ struct DownloadsView: View {
         VStack(alignment: .leading, spacing: BlocksmithSpacing.xs) {
             HStack {
                 SectionHeader(
-                    title: "Installation Progress",
-                    subtitle: "\(viewModel.activeCount) active · \(viewModel.failedCount) failed · \(viewModel.items.count) total"
+                    title: viewModel.activeInstanceName.map { "Installing \($0)" } ?? "Installation Progress",
+                    subtitle: summarySubtitle
                 )
 
                 Spacer()
@@ -66,12 +71,39 @@ struct DownloadsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            ProgressView(value: viewModel.overallProgress)
-                .progressViewStyle(.linear)
+            if viewModel.isInstalling && viewModel.items.isEmpty {
+                ProgressView()
+                    .progressViewStyle(.linear)
+            } else {
+                ProgressView(value: viewModel.overallProgress)
+                    .progressViewStyle(.linear)
+            }
         }
         .padding(.horizontal, BlocksmithSpacing.lg)
         .padding(.vertical, BlocksmithSpacing.md)
         .background(.quaternary.opacity(0.4))
+    }
+
+    private var summarySubtitle: String {
+        let counts = "\(viewModel.activeCount) active · \(viewModel.failedCount) failed · \(viewModel.items.count) total"
+        if let stage = viewModel.currentStage {
+            return "\(stage.displayTitle) · \(counts)"
+        }
+        return counts
+    }
+
+    private func errorBanner(message: String) -> some View {
+        HStack(spacing: BlocksmithSpacing.sm) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.red)
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(.primary)
+            Spacer()
+        }
+        .padding(.horizontal, BlocksmithSpacing.lg)
+        .padding(.vertical, BlocksmithSpacing.sm)
+        .background(.red.opacity(0.1))
     }
 
     private var emptyStateView: some View {
@@ -80,7 +112,7 @@ struct DownloadsView: View {
             systemImage: "arrow.down.circle",
             description: Text(
                 viewModel.items.isEmpty
-                    ? "Mojang client, library, and asset downloads will stream here in Milestone 4."
+                    ? "Select an instance and choose Install / Verify Files to download Minecraft artifacts."
                     : "No transfers match the selected filter."
             )
         )
