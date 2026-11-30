@@ -5,16 +5,19 @@ import BlocksmithDomain
 public final class InstanceCoordinator: InstanceCoordinating, Sendable {
     private let repository: InstanceRepository
     private let settingsRepository: SettingsRepository
+    private let runningProcessChecker: (any RunningProcessChecking)?
     private let logger: AppLogging
 
     /// Creates an `InstanceCoordinator`.
     public init(
         repository: InstanceRepository,
         settingsRepository: SettingsRepository,
+        runningProcessChecker: (any RunningProcessChecking)? = nil,
         logger: AppLogging
     ) {
         self.repository = repository
         self.settingsRepository = settingsRepository
+        self.runningProcessChecker = runningProcessChecker
         self.logger = logger
     }
 
@@ -87,6 +90,9 @@ public final class InstanceCoordinator: InstanceCoordinating, Sendable {
     }
 
     public func deleteInstance(id: UUID) async throws {
+        if await runningProcessChecker?.isRunning(instanceID: id) == true {
+            throw LaunchError.instanceAlreadyRunning(id)
+        }
         try await repository.deleteInstance(id: id)
         logger.info("Deleted instance \(id.uuidString)", category: .instances)
     }
