@@ -4,10 +4,14 @@ import SwiftUI
 struct RootView: View {
     @Bindable var appState: AppState
     @State private var libraryViewModel: LibraryViewModel
+    @State private var downloadsViewModel: DownloadsViewModel
+    @State private var consoleViewModel: ConsoleViewModel
 
     init(dependencies: AppDependencies, appState: AppState) {
         self.appState = appState
         _libraryViewModel = State(initialValue: dependencies.makeLibraryViewModel())
+        _downloadsViewModel = State(initialValue: dependencies.makeDownloadsViewModel())
+        _consoleViewModel = State(initialValue: dependencies.makeConsoleViewModel())
     }
 
     var body: some View {
@@ -43,11 +47,9 @@ struct RootView: View {
                 viewModel: libraryViewModel
             )
         case .downloads:
-            FeaturePlaceholderView(
-                title: "Downloads",
-                systemImage: "arrow.down.circle",
-                description: "Concurrent Minecraft asset, library, and mod downloads will appear here in Milestone 4."
-            )
+            DownloadsView(viewModel: downloadsViewModel)
+        case .console:
+            ConsoleView(viewModel: consoleViewModel)
         case .accounts:
             FeaturePlaceholderView(
                 title: "Accounts",

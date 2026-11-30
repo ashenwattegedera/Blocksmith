@@ -81,6 +81,42 @@ final class LibraryViewModelTests: XCTestCase {
         XCTAssertFalse(succeeded)
         XCTAssertNotNil(viewModel.errorMessage)
     }
+
+    func testSortOrderAndLayoutModeAndLaunchNotice() async {
+        let older = MinecraftInstance(name: "Zeta", gameVersion: "1.20.4")
+        let newer = MinecraftInstance(name: "Alpha", gameVersion: "1.21.4")
+        let coordinator = MockInstanceCoordinator(initial: [older, newer])
+        let viewModel = LibraryViewModel(instanceCoordinator: coordinator)
+
+        await viewModel.loadInstances()
+
+        XCTAssertEqual(viewModel.layoutMode, .grid)
+        viewModel.layoutMode = .list
+        XCTAssertEqual(viewModel.layoutMode, .list)
+
+        viewModel.sortOrder = .name
+        XCTAssertEqual(viewModel.filteredInstances(for: .libraryAll).map(\.name), ["Alpha", "Zeta"])
+
+        viewModel.sortOrder = .version
+        XCTAssertEqual(viewModel.filteredInstances(for: .libraryAll).map(\.gameVersion), ["1.21.4", "1.20.4"])
+
+        let updatedResult = await viewModel.updateInstance(
+            MinecraftInstance(
+                id: older.id,
+                name: "Beta",
+                gameVersion: older.gameVersion,
+                createdAt: older.createdAt
+            )
+        )
+        XCTAssertTrue(updatedResult)
+        XCTAssertEqual(viewModel.selectedInstanceID, older.id)
+
+        let directory = viewModel.gameDirectoryURL(for: older)
+        XCTAssertTrue(directory.path.contains(older.id.uuidString))
+
+        viewModel.requestLaunch(newer)
+        XCTAssertNotNil(viewModel.launchNoticeMessage)
+    }
 }
 
 actor MockInstanceCoordinator: InstanceCoordinating {

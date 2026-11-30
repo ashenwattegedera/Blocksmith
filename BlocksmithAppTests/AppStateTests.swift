@@ -16,5 +16,7 @@ final class AppStateTests: XCTestCase {
         for section in SidebarSection.workspaceSections {
             XCTAssertFalse(section.isLibraryCategory)
         }
+        XCTAssertTrue(SidebarSection.workspaceSections.contains(.console))
+        XCTAssertTrue(SidebarSection.workspaceSections.contains(.downloads))
     }
 }

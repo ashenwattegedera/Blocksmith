@@ -33,7 +33,26 @@ final class AppDependencies {
         LibraryViewModel(instanceCoordinator: instanceCoordinator)
     }
 
+    func makeInstanceEditorViewModel(
+        for instance: MinecraftInstance,
+        onSaved: @escaping @MainActor () async -> Void = {}
+    ) -> InstanceEditorViewModel {
+        InstanceEditorViewModel(
+            instance: instance,
+            instanceCoordinator: instanceCoordinator,
+            onSaved: onSaved
+        )
+    }
+
     func makeSettingsViewModel() -> SettingsViewModel {
         SettingsViewModel(settingsCoordinator: settingsCoordinator)
+    }
+
+    func makeDownloadsViewModel() -> DownloadsViewModel {
+        DownloadsViewModel()
+    }
+
+    func makeConsoleViewModel() -> ConsoleViewModel {
+        ConsoleViewModel()
     }
 }

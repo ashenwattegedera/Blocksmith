@@ -8,6 +8,7 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
     case libraryModded
     case libraryModpacks
     case downloads
+    case console
     case accounts
     case mods
 
@@ -20,6 +21,7 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
         case .libraryModded: "Modded"
         case .libraryModpacks: "Modpacks"
         case .downloads: "Downloads"
+        case .console: "Console"
         case .accounts: "Accounts"
         case .mods: "Mods"
         }
@@ -32,6 +34,7 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
         case .libraryModded: "puzzlepiece.extension"
         case .libraryModpacks: "shippingbox"
         case .downloads: "arrow.down.circle"
+        case .console: "terminal"
         case .accounts: "person.crop.circle"
         case .mods: "wand.and.stars"
         }
@@ -41,7 +44,7 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
         switch self {
         case .libraryAll, .libraryVanilla, .libraryModded, .libraryModpacks:
             true
-        case .downloads, .accounts, .mods:
+        case .downloads, .console, .accounts, .mods:
             false
         }
     }
@@ -51,7 +54,7 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
     }
 
     static var workspaceSections: [SidebarSection] {
-        [.downloads, .accounts, .mods]
+        [.downloads, .console, .accounts, .mods]
     }
 }
 

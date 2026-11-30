@@ -22,10 +22,36 @@
 		B1000020000000000000000A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000A /* SettingsView.swift */; };
 		B1000020000000000000000B /* FeaturePlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000B /* FeaturePlaceholderView.swift */; };
 		B1000020000000000000000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000C /* Assets.xcassets */; };
+		B30000200000000000000001 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000001 /* DesignTokens.swift */; };
+		B30000200000000000000002 /* StatusBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000002 /* StatusBadge.swift */; };
+		B30000200000000000000003 /* SurfaceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000003 /* SurfaceCard.swift */; };
+		B30000200000000000000004 /* SectionHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000004 /* SectionHeader.swift */; };
+		B30000200000000000000005 /* InstanceContextMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000005 /* InstanceContextMenu.swift */; };
+		B30000200000000000000006 /* InstanceGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000006 /* InstanceGrid.swift */; };
+		B30000200000000000000007 /* InstanceList.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000007 /* InstanceList.swift */; };
+		B30000200000000000000008 /* InstanceEditorViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000008 /* InstanceEditorViewModel.swift */; };
+		B30000200000000000000009 /* GeneralSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000009 /* GeneralSettingsView.swift */; };
+		B3000020000000000000000A /* JavaSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000A /* JavaSettingsView.swift */; };
+		B3000020000000000000000B /* MemorySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000B /* MemorySettingsView.swift */; };
+		B3000020000000000000000C /* ArgumentsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000C /* ArgumentsSettingsView.swift */; };
+		B3000020000000000000000D /* DirectorySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000D /* DirectorySettingsView.swift */; };
+		B3000020000000000000000E /* InstanceEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000E /* InstanceEditorView.swift */; };
+		B3000020000000000000000F /* DownloadItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000F /* DownloadItem.swift */; };
+		B30000200000000000000010 /* DownloadsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000010 /* DownloadsViewModel.swift */; };
+		B30000200000000000000011 /* DownloadProgressRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000011 /* DownloadProgressRow.swift */; };
+		B30000200000000000000012 /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000012 /* DownloadsView.swift */; };
+		B30000200000000000000013 /* ConsoleLogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000013 /* ConsoleLogEntry.swift */; };
+		B30000200000000000000014 /* ConsoleViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000014 /* ConsoleViewModel.swift */; };
+		B30000200000000000000015 /* LogEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000015 /* LogEntryView.swift */; };
+		B30000200000000000000016 /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000016 /* ConsoleView.swift */; };
 		B20000070000000000000001 /* BlocksmithDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000001 /* BlocksmithDomain */; };
 		B20000070000000000000002 /* BlocksmithApplication in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000002 /* BlocksmithApplication */; };
 		B20000200000000000000001 /* LibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000100000000000000001 /* LibraryViewModelTests.swift */; };
 		B20000200000000000000002 /* AppStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000100000000000000002 /* AppStateTests.swift */; };
+		B40000200000000000000001 /* InstanceEditorViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000001 /* InstanceEditorViewModelTests.swift */; };
+		B40000200000000000000002 /* DownloadsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000002 /* DownloadsViewModelTests.swift */; };
+		B40000200000000000000003 /* ConsoleViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000003 /* ConsoleViewModelTests.swift */; };
+		B40000200000000000000004 /* SettingsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000004 /* SettingsViewModelTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -52,9 +78,35 @@
 		B1000010000000000000000A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B1000010000000000000000B /* FeaturePlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeaturePlaceholderView.swift; sourceTree = "<group>"; };
 		B1000010000000000000000C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B30000100000000000000001 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
+		B30000100000000000000002 /* StatusBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBadge.swift; sourceTree = "<group>"; };
+		B30000100000000000000003 /* SurfaceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceCard.swift; sourceTree = "<group>"; };
+		B30000100000000000000004 /* SectionHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionHeader.swift; sourceTree = "<group>"; };
+		B30000100000000000000005 /* InstanceContextMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceContextMenu.swift; sourceTree = "<group>"; };
+		B30000100000000000000006 /* InstanceGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceGrid.swift; sourceTree = "<group>"; };
+		B30000100000000000000007 /* InstanceList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceList.swift; sourceTree = "<group>"; };
+		B30000100000000000000008 /* InstanceEditorViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceEditorViewModel.swift; sourceTree = "<group>"; };
+		B30000100000000000000009 /* GeneralSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettingsView.swift; sourceTree = "<group>"; };
+		B3000010000000000000000A /* JavaSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JavaSettingsView.swift; sourceTree = "<group>"; };
+		B3000010000000000000000B /* MemorySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemorySettingsView.swift; sourceTree = "<group>"; };
+		B3000010000000000000000C /* ArgumentsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArgumentsSettingsView.swift; sourceTree = "<group>"; };
+		B3000010000000000000000D /* DirectorySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectorySettingsView.swift; sourceTree = "<group>"; };
+		B3000010000000000000000E /* InstanceEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceEditorView.swift; sourceTree = "<group>"; };
+		B3000010000000000000000F /* DownloadItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadItem.swift; sourceTree = "<group>"; };
+		B30000100000000000000010 /* DownloadsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsViewModel.swift; sourceTree = "<group>"; };
+		B30000100000000000000011 /* DownloadProgressRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadProgressRow.swift; sourceTree = "<group>"; };
+		B30000100000000000000012 /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsView.swift; sourceTree = "<group>"; };
+		B30000100000000000000013 /* ConsoleLogEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleLogEntry.swift; sourceTree = "<group>"; };
+		B30000100000000000000014 /* ConsoleViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleViewModel.swift; sourceTree = "<group>"; };
+		B30000100000000000000015 /* LogEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogEntryView.swift; sourceTree = "<group>"; };
+		B30000100000000000000016 /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
 		B20000080000000000000001 /* BlocksmithAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlocksmithAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000100000000000000001 /* LibraryViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViewModelTests.swift; sourceTree = "<group>"; };
 		B20000100000000000000002 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
+		B40000100000000000000001 /* InstanceEditorViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceEditorViewModelTests.swift; sourceTree = "<group>"; };
+		B40000100000000000000002 /* DownloadsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsViewModelTests.swift; sourceTree = "<group>"; };
+		B40000100000000000000003 /* ConsoleViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleViewModelTests.swift; sourceTree = "<group>"; };
+		B40000100000000000000004 /* SettingsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModelTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -105,6 +157,7 @@
 				B10000100000000000000002 /* AppState.swift */,
 				B10000100000000000000003 /* BlocksmithApp.swift */,
 				B10000100000000000000004 /* RootView.swift */,
+				B30000040000000000000001 /* DesignSystem */,
 				B10000040000000000000004 /* Features */,
 				B1000010000000000000000C /* Assets.xcassets */,
 			);
@@ -115,6 +168,9 @@
 			isa = PBXGroup;
 			children = (
 				B10000040000000000000005 /* Library */,
+				B30000040000000000000002 /* InstanceEditor */,
+				B30000040000000000000003 /* Downloads */,
+				B30000040000000000000004 /* Console */,
 				B10000040000000000000006 /* Settings */,
 				B10000040000000000000007 /* Common */,
 			);
@@ -127,6 +183,9 @@
 				B10000100000000000000005 /* LibraryViewModel.swift */,
 				B10000100000000000000006 /* LibraryView.swift */,
 				B10000100000000000000007 /* InstanceCard.swift */,
+				B30000100000000000000005 /* InstanceContextMenu.swift */,
+				B30000100000000000000006 /* InstanceGrid.swift */,
+				B30000100000000000000007 /* InstanceList.swift */,
 				B10000100000000000000008 /* NewInstanceSheet.swift */,
 			);
 			path = Library;
@@ -149,11 +208,62 @@
 			path = Common;
 			sourceTree = "<group>";
 		};
+		B30000040000000000000001 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				B30000100000000000000001 /* DesignTokens.swift */,
+				B30000100000000000000002 /* StatusBadge.swift */,
+				B30000100000000000000003 /* SurfaceCard.swift */,
+				B30000100000000000000004 /* SectionHeader.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		B30000040000000000000002 /* InstanceEditor */ = {
+			isa = PBXGroup;
+			children = (
+				B30000100000000000000008 /* InstanceEditorViewModel.swift */,
+				B30000100000000000000009 /* GeneralSettingsView.swift */,
+				B3000010000000000000000A /* JavaSettingsView.swift */,
+				B3000010000000000000000B /* MemorySettingsView.swift */,
+				B3000010000000000000000C /* ArgumentsSettingsView.swift */,
+				B3000010000000000000000D /* DirectorySettingsView.swift */,
+				B3000010000000000000000E /* InstanceEditorView.swift */,
+			);
+			path = InstanceEditor;
+			sourceTree = "<group>";
+		};
+		B30000040000000000000003 /* Downloads */ = {
+			isa = PBXGroup;
+			children = (
+				B3000010000000000000000F /* DownloadItem.swift */,
+				B30000100000000000000010 /* DownloadsViewModel.swift */,
+				B30000100000000000000011 /* DownloadProgressRow.swift */,
+				B30000100000000000000012 /* DownloadsView.swift */,
+			);
+			path = Downloads;
+			sourceTree = "<group>";
+		};
+		B30000040000000000000004 /* Console */ = {
+			isa = PBXGroup;
+			children = (
+				B30000100000000000000013 /* ConsoleLogEntry.swift */,
+				B30000100000000000000014 /* ConsoleViewModel.swift */,
+				B30000100000000000000015 /* LogEntryView.swift */,
+				B30000100000000000000016 /* ConsoleView.swift */,
+			);
+			path = Console;
+			sourceTree = "<group>";
+		};
 		B20000040000000000000001 /* BlocksmithAppTests */ = {
 			isa = PBXGroup;
 			children = (
 				B20000100000000000000001 /* LibraryViewModelTests.swift */,
 				B20000100000000000000002 /* AppStateTests.swift */,
+				B40000100000000000000001 /* InstanceEditorViewModelTests.swift */,
+				B40000100000000000000002 /* DownloadsViewModelTests.swift */,
+				B40000100000000000000003 /* ConsoleViewModelTests.swift */,
+				B40000100000000000000004 /* SettingsViewModelTests.swift */,
 			);
 			path = BlocksmithAppTests;
 			sourceTree = "<group>";
@@ -280,6 +390,28 @@
 				B10000200000000000000009 /* SettingsViewModel.swift in Sources */,
 				B1000020000000000000000A /* SettingsView.swift in Sources */,
 				B1000020000000000000000B /* FeaturePlaceholderView.swift in Sources */,
+				B30000200000000000000001 /* DesignTokens.swift in Sources */,
+				B30000200000000000000002 /* StatusBadge.swift in Sources */,
+				B30000200000000000000003 /* SurfaceCard.swift in Sources */,
+				B30000200000000000000004 /* SectionHeader.swift in Sources */,
+				B30000200000000000000005 /* InstanceContextMenu.swift in Sources */,
+				B30000200000000000000006 /* InstanceGrid.swift in Sources */,
+				B30000200000000000000007 /* InstanceList.swift in Sources */,
+				B30000200000000000000008 /* InstanceEditorViewModel.swift in Sources */,
+				B30000200000000000000009 /* GeneralSettingsView.swift in Sources */,
+				B3000020000000000000000A /* JavaSettingsView.swift in Sources */,
+				B3000020000000000000000B /* MemorySettingsView.swift in Sources */,
+				B3000020000000000000000C /* ArgumentsSettingsView.swift in Sources */,
+				B3000020000000000000000D /* DirectorySettingsView.swift in Sources */,
+				B3000020000000000000000E /* InstanceEditorView.swift in Sources */,
+				B3000020000000000000000F /* DownloadItem.swift in Sources */,
+				B30000200000000000000010 /* DownloadsViewModel.swift in Sources */,
+				B30000200000000000000011 /* DownloadProgressRow.swift in Sources */,
+				B30000200000000000000012 /* DownloadsView.swift in Sources */,
+				B30000200000000000000013 /* ConsoleLogEntry.swift in Sources */,
+				B30000200000000000000014 /* ConsoleViewModel.swift in Sources */,
+				B30000200000000000000015 /* LogEntryView.swift in Sources */,
+				B30000200000000000000016 /* ConsoleView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -289,6 +421,10 @@
 			files = (
 				B20000200000000000000001 /* LibraryViewModelTests.swift in Sources */,
 				B20000200000000000000002 /* AppStateTests.swift in Sources */,
+				B40000200000000000000001 /* InstanceEditorViewModelTests.swift in Sources */,
+				B40000200000000000000002 /* DownloadsViewModelTests.swift in Sources */,
+				B40000200000000000000003 /* ConsoleViewModelTests.swift in Sources */,
+				B40000200000000000000004 /* SettingsViewModelTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
