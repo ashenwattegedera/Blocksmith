@@ -99,6 +99,65 @@ public actor FileInstanceRepository: InstanceRepository {
         try store.write(instance, to: configURL, fileManager: fileManager)
     }
 
+    public func cloneInstance(sourceID: UUID, clonedInstance: MinecraftInstance) async throws {
+        let source = try await loadInstance(id: sourceID)
+        try clonedInstance.validate()
+
+        let fileManager = FileManager.default
+        let targetInstanceDir = paths.instanceDirectory(for: clonedInstance.id)
+        let targetMetadataDir = paths.instanceMetadataDirectory(for: clonedInstance.id)
+        let targetLogsDir = paths.instanceLogsDirectory(for: clonedInstance.id)
+        let targetGameDir = paths.gameDirectoryURL(for: clonedInstance)
+        let sourceGameDir = paths.gameDirectoryURL(for: source)
+        let sourceMetadataDir = paths.instanceMetadataDirectory(for: source.id)
+
+        do {
+            try fileManager.createDirectory(at: targetInstanceDir, withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: targetMetadataDir, withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: targetLogsDir, withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: targetGameDir, withIntermediateDirectories: true)
+
+            if fileManager.fileExists(atPath: sourceGameDir.path) {
+                let entries = try fileManager.contentsOfDirectory(
+                    at: sourceGameDir,
+                    includingPropertiesForKeys: nil,
+                    options: []
+                )
+                for entry in entries {
+                    let name = entry.lastPathComponent
+                    if name == "session.lock" || name == ".DS_Store" || name == "crash-reports" {
+                        continue
+                    }
+                    let destination = targetGameDir.appendingPathComponent(name)
+                    try fileManager.copyItem(at: entry, to: destination)
+                }
+            }
+
+            let sourceResolvedProfile = sourceMetadataDir.appendingPathComponent("resolved_version.json", isDirectory: false)
+            if fileManager.fileExists(atPath: sourceResolvedProfile.path) {
+                let targetResolvedProfile = targetMetadataDir.appendingPathComponent("resolved_version.json", isDirectory: false)
+                try fileManager.copyItem(at: sourceResolvedProfile, to: targetResolvedProfile)
+            }
+
+            for subdirectory in Self.minecraftSubdirectories {
+                let target = targetGameDir.appendingPathComponent(subdirectory, isDirectory: true)
+                try fileManager.createDirectory(at: target, withIntermediateDirectories: true)
+            }
+
+            let configURL = paths.instanceConfigURL(for: clonedInstance.id)
+            try store.write(clonedInstance, to: configURL, fileManager: fileManager)
+        } catch {
+            try? fileManager.removeItem(at: targetInstanceDir)
+            if let storageError = error as? StorageError {
+                throw storageError
+            }
+            if let instanceError = error as? InstanceError {
+                throw instanceError
+            }
+            throw StorageError.ioFailure(path: targetInstanceDir.path, reason: error.localizedDescription)
+        }
+    }
+
     public func deleteInstance(id: UUID) async throws {
         let fileManager = FileManager.default
         let instanceDir = paths.instanceDirectory(for: id)
