@@ -35,7 +35,7 @@ struct InstanceEditorView: View {
 
     private var headerBar: some View {
         HStack(spacing: BlocksmithSpacing.sm) {
-            Image(systemName: viewModel.iconName)
+            Image(systemName: viewModel.displayIconName)
                 .font(.title2)
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 36, height: 36)

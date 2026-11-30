@@ -11,9 +11,10 @@ struct GeneralSettingsView: View {
                 TextField("Instance Name", text: $viewModel.name)
 
                 Picker("Icon", selection: $viewModel.iconName) {
+                    Text("Automatic").tag(String?.none)
                     ForEach(BlocksmithIcons.instancePresets, id: \.self) { symbol in
                         Label(symbol, systemImage: symbol)
-                            .tag(symbol)
+                            .tag(Optional(symbol))
                     }
                 }
             }

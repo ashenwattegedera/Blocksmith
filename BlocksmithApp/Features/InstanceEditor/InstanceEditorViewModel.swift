@@ -52,7 +52,7 @@ final class InstanceEditorViewModel {
     var jvmArgumentsText: String
     var gameArgumentsText: String
     var relativeGameDirectory: String
-    var iconName: String
+    var iconName: String?
 
     private(set) var isSaving = false
     var errorMessage: String?
@@ -80,7 +80,11 @@ final class InstanceEditorViewModel {
         self.jvmArgumentsText = instance.jvmArguments.joined(separator: "\n")
         self.gameArgumentsText = instance.gameArguments.joined(separator: "\n")
         self.relativeGameDirectory = instance.relativeGameDirectory
-        self.iconName = instance.iconName ?? (instance.isModded ? "puzzlepiece.extension.fill" : "cube.fill")
+        self.iconName = instance.iconName
+    }
+
+    var displayIconName: String {
+        iconName ?? (loaderType.isModded ? "puzzlepiece.extension.fill" : "cube.fill")
     }
 
     var memoryRangeIsValid: Bool {
@@ -104,7 +108,7 @@ final class InstanceEditorViewModel {
             )
         }
 
-        let trimmedIcon = iconName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedIcon = iconName?.trimmingCharacters(in: .whitespacesAndNewlines)
 
         var updated = originalInstance
         updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -116,7 +120,7 @@ final class InstanceEditorViewModel {
         updated.jvmArguments = Self.parseArgumentLines(jvmArgumentsText)
         updated.gameArguments = Self.parseArgumentLines(gameArgumentsText)
         updated.relativeGameDirectory = relativeGameDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
-        updated.iconName = trimmedIcon.isEmpty ? nil : trimmedIcon
+        updated.iconName = (trimmedIcon?.isEmpty == false) ? trimmedIcon : nil
         return updated
     }
 
@@ -136,7 +140,7 @@ final class InstanceEditorViewModel {
         jvmArgumentsText = originalInstance.jvmArguments.joined(separator: "\n")
         gameArgumentsText = originalInstance.gameArguments.joined(separator: "\n")
         relativeGameDirectory = originalInstance.relativeGameDirectory
-        iconName = originalInstance.iconName ?? (originalInstance.isModded ? "puzzlepiece.extension.fill" : "cube.fill")
+        iconName = originalInstance.iconName
         errorMessage = nil
     }
 
