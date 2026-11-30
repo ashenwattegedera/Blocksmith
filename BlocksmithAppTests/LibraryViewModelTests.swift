@@ -1,0 +1,139 @@
+import XCTest
+@testable import Blocksmith
+import BlocksmithDomain
+import BlocksmithApplication
+
+@MainActor
+final class LibraryViewModelTests: XCTestCase {
+    func testLoadAndFilterByCategoryAndSearch() async {
+        let vanilla = MinecraftInstance(name: "Vanilla Survival", gameVersion: "1.21.4")
+        let fabric = MinecraftInstance(
+            name: "Fabric Builders",
+            gameVersion: "1.21.4",
+            loader: LoaderConfiguration(type: .fabric, version: "0.16.9")
+        )
+        let neoforge = MinecraftInstance(
+            name: "Tech Pack",
+            gameVersion: "1.20.4",
+            loader: LoaderConfiguration(type: .neoforge, version: "20.4.237")
+        )
+
+        let coordinator = MockInstanceCoordinator(initial: [vanilla, fabric, neoforge])
+        let viewModel = LibraryViewModel(instanceCoordinator: coordinator)
+
+        await viewModel.loadInstances()
+
+        XCTAssertEqual(viewModel.instances.count, 3)
+        XCTAssertNil(viewModel.errorMessage)
+        XCTAssertEqual(viewModel.filteredInstances(for: .libraryAll).map(\.name), ["Vanilla Survival", "Fabric Builders", "Tech Pack"])
+        XCTAssertEqual(viewModel.filteredInstances(for: .libraryVanilla).map(\.name), ["Vanilla Survival"])
+        XCTAssertEqual(viewModel.filteredInstances(for: .libraryModded).map(\.name), ["Fabric Builders", "Tech Pack"])
+        XCTAssertTrue(viewModel.filteredInstances(for: .libraryModpacks).isEmpty)
+
+        viewModel.searchText = "1.20.4"
+        XCTAssertEqual(viewModel.filteredInstances(for: .libraryAll).map(\.name), ["Tech Pack"])
+
+        viewModel.searchText = "fabric"
+        XCTAssertEqual(viewModel.filteredInstances(for: .libraryAll).map(\.name), ["Fabric Builders"])
+    }
+
+    func testCreateAndDeleteInstanceUpdatesList() async {
+        let coordinator = MockInstanceCoordinator()
+        let viewModel = LibraryViewModel(instanceCoordinator: coordinator)
+
+        let created = await viewModel.createInstance(
+            name: "Creative Test",
+            gameVersion: "1.21.4",
+            loader: nil
+        )
+        XCTAssertTrue(created)
+        XCTAssertEqual(viewModel.instances.map(\.name), ["Creative Test"])
+        XCTAssertNil(viewModel.errorMessage)
+
+        let instance = viewModel.instances[0]
+        await viewModel.deleteInstance(instance)
+        XCTAssertTrue(viewModel.instances.isEmpty)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    func testCreateSampleInstanceDeduplicatesNames() async {
+        let coordinator = MockInstanceCoordinator()
+        let viewModel = LibraryViewModel(instanceCoordinator: coordinator)
+
+        await viewModel.createSampleInstance()
+        await viewModel.createSampleInstance()
+
+        XCTAssertEqual(
+            Set(viewModel.instances.map(\.name)),
+            Set(["Vanilla 1.21.4", "Vanilla 1.21.4 (2)"])
+        )
+    }
+
+    func testCreateInstanceFailureSurfacesErrorMessage() async {
+        let coordinator = MockInstanceCoordinator()
+        let viewModel = LibraryViewModel(instanceCoordinator: coordinator)
+
+        let succeeded = await viewModel.createInstance(
+            name: "   ",
+            gameVersion: "1.21.4",
+            loader: nil
+        )
+        XCTAssertFalse(succeeded)
+        XCTAssertNotNil(viewModel.errorMessage)
+    }
+}
+
+actor MockInstanceCoordinator: InstanceCoordinating {
+    private var storage: [MinecraftInstance]
+
+    init(initial: [MinecraftInstance] = []) {
+        self.storage = initial
+    }
+
+    func listInstances() async throws -> [MinecraftInstance] {
+        storage
+    }
+
+    func loadInstance(id: UUID) async throws -> MinecraftInstance {
+        guard let found = storage.first(where: { $0.id == id }) else {
+            throw InstanceError.notFound(id)
+        }
+        return found
+    }
+
+    func createInstance(_ request: CreateInstanceRequest) async throws -> MinecraftInstance {
+        let trimmed = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let instance = MinecraftInstance(
+            name: trimmed,
+            gameVersion: request.gameVersion,
+            loader: request.loader,
+            iconName: request.iconName
+        )
+        try instance.validate()
+        if storage.contains(where: { $0.name.compare(trimmed, options: .caseInsensitive) == .orderedSame }) {
+            throw InstanceError.duplicateName(trimmed)
+        }
+        storage.append(instance)
+        return instance
+    }
+
+    func updateInstance(_ instance: MinecraftInstance) async throws -> MinecraftInstance {
+        try instance.validate()
+        guard let index = storage.firstIndex(where: { $0.id == instance.id }) else {
+            throw InstanceError.notFound(instance.id)
+        }
+        storage[index] = instance
+        return instance
+    }
+
+    func deleteInstance(id: UUID) async throws {
+        guard let index = storage.firstIndex(where: { $0.id == id }) else {
+            throw InstanceError.notFound(id)
+        }
+        storage.remove(at: index)
+    }
+
+    nonisolated func gameDirectoryURL(for instance: MinecraftInstance) -> URL {
+        URL(fileURLWithPath: "/tmp/blocksmith-app-tests/\(instance.id.uuidString)/minecraft", isDirectory: true)
+    }
+}

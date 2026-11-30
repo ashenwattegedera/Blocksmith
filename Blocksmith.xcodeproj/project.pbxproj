@@ -22,7 +22,21 @@
 		B1000020000000000000000A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000A /* SettingsView.swift */; };
 		B1000020000000000000000B /* FeaturePlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000B /* FeaturePlaceholderView.swift */; };
 		B1000020000000000000000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000C /* Assets.xcassets */; };
+		B20000070000000000000001 /* BlocksmithDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000001 /* BlocksmithDomain */; };
+		B20000070000000000000002 /* BlocksmithApplication in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000002 /* BlocksmithApplication */; };
+		B20000200000000000000001 /* LibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000100000000000000001 /* LibraryViewModelTests.swift */; };
+		B20000200000000000000002 /* AppStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000100000000000000002 /* AppStateTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B20000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B10000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B10000090000000000000001;
+			remoteInfo = Blocksmith;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		B10000080000000000000001 /* Blocksmith.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Blocksmith.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -38,6 +52,9 @@
 		B1000010000000000000000A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B1000010000000000000000B /* FeaturePlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeaturePlaceholderView.swift; sourceTree = "<group>"; };
 		B1000010000000000000000C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B20000080000000000000001 /* BlocksmithAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlocksmithAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20000100000000000000001 /* LibraryViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViewModelTests.swift; sourceTree = "<group>"; };
+		B20000100000000000000002 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +68,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B200000D0000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000070000000000000001 /* BlocksmithDomain in Frameworks */,
+				B20000070000000000000002 /* BlocksmithApplication in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -58,6 +84,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000040000000000000003 /* BlocksmithApp */,
+				B20000040000000000000001 /* BlocksmithAppTests */,
 				B10000040000000000000002 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -66,6 +93,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000080000000000000001 /* Blocksmith.app */,
+				B20000080000000000000001 /* BlocksmithAppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -121,6 +149,15 @@
 			path = Common;
 			sourceTree = "<group>";
 		};
+		B20000040000000000000001 /* BlocksmithAppTests */ = {
+			isa = PBXGroup;
+			children = (
+				B20000100000000000000001 /* LibraryViewModelTests.swift */,
+				B20000100000000000000002 /* AppStateTests.swift */,
+			);
+			path = BlocksmithAppTests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -146,6 +183,28 @@
 			productReference = B10000080000000000000001 /* Blocksmith.app */;
 			productType = "com.apple.product-type.application";
 		};
+		B20000090000000000000001 /* BlocksmithAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B200000A0000000000000001 /* Build configuration list for PBXNativeTarget "BlocksmithAppTests" */;
+			buildPhases = (
+				B200000C0000000000000001 /* Sources */,
+				B200000D0000000000000001 /* Frameworks */,
+				B200000E0000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B20000020000000000000001 /* PBXTargetDependency */,
+			);
+			name = BlocksmithAppTests;
+			packageProductDependencies = (
+				B20000060000000000000001 /* BlocksmithDomain */,
+				B20000060000000000000002 /* BlocksmithApplication */,
+			);
+			productName = BlocksmithAppTests;
+			productReference = B20000080000000000000001 /* BlocksmithAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -158,6 +217,10 @@
 				TargetAttributes = {
 					B10000090000000000000001 = {
 						CreatedOnToolsVersion = 16.0;
+					};
+					B20000090000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = B10000090000000000000001;
 					};
 				};
 			};
@@ -178,6 +241,7 @@
 			projectRoot = "";
 			targets = (
 				B10000090000000000000001 /* Blocksmith */,
+				B20000090000000000000001 /* BlocksmithAppTests */,
 			);
 		};
 /* End PBXProject section */
@@ -188,6 +252,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				B1000020000000000000000C /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B200000E0000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -212,7 +283,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B200000C0000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000200000000000000001 /* LibraryViewModelTests.swift in Sources */,
+				B20000200000000000000002 /* AppStateTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B20000020000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B10000090000000000000001 /* Blocksmith */;
+			targetProxy = B20000010000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		B10000030000000000000001 /* Debug */ = {
@@ -309,6 +397,38 @@
 			};
 			name = Release;
 		};
+		B200000B0000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.blocksmith.launcher.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Blocksmith.app/Contents/MacOS/Blocksmith";
+			};
+			name = Debug;
+		};
+		B200000B0000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.blocksmith.launcher.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Blocksmith.app/Contents/MacOS/Blocksmith";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -326,6 +446,15 @@
 			buildConfigurations = (
 				B100000B0000000000000001 /* Debug */,
 				B100000B0000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B200000A0000000000000001 /* Build configuration list for PBXNativeTarget "BlocksmithAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B200000B0000000000000001 /* Debug */,
+				B200000B0000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -354,6 +483,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B10000050000000000000001 /* XCLocalSwiftPackageReference "BlocksmithCore" */;
 			productName = BlocksmithInfrastructure;
+		};
+		B20000060000000000000001 /* BlocksmithDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B10000050000000000000001 /* XCLocalSwiftPackageReference "BlocksmithCore" */;
+			productName = BlocksmithDomain;
+		};
+		B20000060000000000000002 /* BlocksmithApplication */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B10000050000000000000001 /* XCLocalSwiftPackageReference "BlocksmithCore" */;
+			productName = BlocksmithApplication;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
