@@ -1,7 +1,7 @@
 import Foundation
 import BlocksmithDomain
 
-/// Performs schema-checked, atomic JSON file reads and writes.
+/// Performs schema-checked, atomic JSON and raw data file reads and writes.
 struct AtomicJSONFileStore: Sendable {
     private struct SchemaEnvelope: Decodable {
         let schemaVersion: Int
@@ -48,13 +48,6 @@ struct AtomicJSONFileStore: Sendable {
         to url: URL,
         fileManager: FileManager = .default
     ) throws {
-        let parentDirectory = url.deletingLastPathComponent()
-        do {
-            try fileManager.createDirectory(at: parentDirectory, withIntermediateDirectories: true)
-        } catch {
-            throw StorageError.ioFailure(path: parentDirectory.path, reason: error.localizedDescription)
-        }
-
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -64,6 +57,21 @@ struct AtomicJSONFileStore: Sendable {
             data = try encoder.encode(value)
         } catch {
             throw StorageError.ioFailure(path: url.path, reason: error.localizedDescription)
+        }
+
+        try writeRawData(data, to: url, fileManager: fileManager)
+    }
+
+    func writeRawData(
+        _ data: Data,
+        to url: URL,
+        fileManager: FileManager = .default
+    ) throws {
+        let parentDirectory = url.deletingLastPathComponent()
+        do {
+            try fileManager.createDirectory(at: parentDirectory, withIntermediateDirectories: true)
+        } catch {
+            throw StorageError.ioFailure(path: parentDirectory.path, reason: error.localizedDescription)
         }
 
         let tempURL = parentDirectory.appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
