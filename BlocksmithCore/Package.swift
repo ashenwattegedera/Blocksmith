@@ -12,10 +12,21 @@ let package = Package(
             name: "BlocksmithDomain",
             targets: ["BlocksmithDomain"]
         ),
+        .library(
+            name: "BlocksmithApplication",
+            targets: ["BlocksmithApplication"]
+        ),
     ],
     targets: [
         .target(
             name: "BlocksmithDomain",
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        .target(
+            name: "BlocksmithApplication",
+            dependencies: ["BlocksmithDomain"],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]
