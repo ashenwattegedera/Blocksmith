@@ -16,6 +16,10 @@ let package = Package(
             name: "BlocksmithApplication",
             targets: ["BlocksmithApplication"]
         ),
+        .library(
+            name: "BlocksmithInfrastructure",
+            targets: ["BlocksmithInfrastructure"]
+        ),
     ],
     targets: [
         .target(
@@ -26,6 +30,13 @@ let package = Package(
         ),
         .target(
             name: "BlocksmithApplication",
+            dependencies: ["BlocksmithDomain"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        .target(
+            name: "BlocksmithInfrastructure",
             dependencies: ["BlocksmithDomain"],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
