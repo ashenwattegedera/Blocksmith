@@ -51,4 +51,8 @@ final class AppDependencies {
     func makeDownloadsViewModel() -> DownloadsViewModel {
         DownloadsViewModel()
     }
+
+    func makeConsoleViewModel() -> ConsoleViewModel {
+        ConsoleViewModel()
+    }
 }

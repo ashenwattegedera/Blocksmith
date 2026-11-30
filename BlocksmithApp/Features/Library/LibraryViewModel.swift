@@ -79,7 +79,7 @@ final class LibraryViewModel {
             instances.filter(\.isModded)
         case .libraryModpacks:
             []
-        case .downloads, .accounts, .mods:
+        case .downloads, .console, .accounts, .mods:
             []
         }
 
