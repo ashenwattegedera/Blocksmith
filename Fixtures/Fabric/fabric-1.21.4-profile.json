@@ -1,0 +1,31 @@
+{
+  "id": "fabric-loader-0.16.9-1.21.4",
+  "inheritsFrom": "1.21.4",
+  "releaseTime": "2024-12-03T12:00:00+00:00",
+  "time": "2024-12-03T12:00:00+00:00",
+  "type": "release",
+  "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+  "arguments": {
+    "jvm": [
+      "-DFabricMcEmu= net.minecraft.client.main.Main "
+    ]
+  },
+  "libraries": [
+    {
+      "name": "net.fabricmc:tiny-mappings-parser:0.3.0+build.17",
+      "url": "https://maven.fabricmc.net/"
+    },
+    {
+      "name": "net.fabricmc:fabric-loader:0.16.9",
+      "url": "https://maven.fabricmc.net/"
+    },
+    {
+      "name": "org.ow2.asm:asm:9.7.1",
+      "url": "https://maven.fabricmc.net/"
+    },
+    {
+      "name": "com.google.guava:guava:33.4.0-jre",
+      "url": "https://maven.fabricmc.net/"
+    }
+  ]
+}
