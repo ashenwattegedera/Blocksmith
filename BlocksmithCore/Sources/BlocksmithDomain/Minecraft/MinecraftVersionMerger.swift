@@ -132,6 +132,7 @@ public enum MinecraftVersionMerger: Sendable {
                                     sha1: nativeArtifact.sha1,
                                     size: nativeArtifact.size,
                                     isNative: true,
+                                    requiresExtraction: true,
                                     extractExcludes: library.extract?.exclude ?? []
                                 )
                             )

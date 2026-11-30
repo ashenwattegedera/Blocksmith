@@ -114,6 +114,81 @@ final class LaunchCoordinatorTests: XCTestCase {
         XCTAssertEqual(remaining.map(\.id), [instance.id])
     }
 
+    func testLaunchIncludesModernNativeJARsOnClasspathAndExtractsLegacyNatives() async throws {
+        let instance = MinecraftInstance(name: "LWJGL 1.21.4", gameVersion: "1.21.4")
+        let modernNativeCoord = try MavenCoordinate(rawValue: "org.lwjgl:lwjgl:3.3.3:natives-macos-arm64")
+        let legacyNativeCoord = try MavenCoordinate(rawValue: "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly:natives-osx")
+
+        let modernNativeLib = ResolvedLibrary(
+            coordinate: modernNativeCoord,
+            relativePath: "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-macos-arm64.jar",
+            downloadURL: URL(string: "https://example.test/lwjgl-natives.jar")!,
+            isNative: true,
+            requiresExtraction: false
+        )
+        let legacyNativeLib = ResolvedLibrary(
+            coordinate: legacyNativeCoord,
+            relativePath: "org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly/lwjgl-platform-2.9.4-nightly-natives-osx.jar",
+            downloadURL: URL(string: "https://example.test/lwjgl-platform-natives-osx.jar")!,
+            isNative: true,
+            requiresExtraction: true,
+            extractExcludes: ["META-INF/"]
+        )
+
+        let resolvedVersion = ResolvedMinecraftVersion(
+            id: "1.21.4",
+            inheritanceChain: ["1.21.4"],
+            mainClass: "net.minecraft.client.main.Main",
+            clientDownload: nil,
+            assetIndex: nil,
+            assetsID: "19",
+            requiredJavaMajorVersion: 21,
+            libraries: [modernNativeLib, legacyNativeLib],
+            jvmArguments: [.literal("-cp"), .literal("${classpath}")],
+            gameArguments: [.literal("--version"), .literal("${version_name}")],
+            legacyMinecraftArguments: nil,
+            environment: .macOSAppleSilicon
+        )
+
+        let recorder = NativeExtractionRecorder()
+        let existingPaths: Set<String> = [
+            "/tmp/store/libraries/\(modernNativeLib.relativePath)",
+            "/tmp/store/libraries/\(legacyNativeLib.relativePath)",
+            "/tmp/store/versions/1.21.4/1.21.4.jar",
+        ]
+        let processManager = MockJavaProcessManager()
+        let coordinator = LaunchCoordinator(
+            instanceRepository: MockLaunchInstanceRepository(initial: [instance]),
+            settingsRepository: MockLaunchSettingsRepository(settings: .default),
+            versionResolver: MockLaunchVersionResolver(resolved: resolvedVersion),
+            javaResolver: MockJavaResolver(runtime: makeRuntime()),
+            artifactPaths: MockArtifactPaths(rootPath: "/tmp/store"),
+            launchFilesystem: MockLaunchFilesystem(
+                rootPath: "/tmp/store",
+                existingPaths: existingPaths,
+                extractionRecorder: recorder
+            ),
+            processManager: processManager,
+            logger: LaunchSilentLogger()
+        )
+
+        _ = try await coordinator.launch(instanceID: instance.id)
+
+        let recordedCommand = await processManager.lastCommand
+        let command = try XCTUnwrap(recordedCommand)
+        let cpIndex = try XCTUnwrap(command.arguments.firstIndex(of: "-cp"))
+        let classpath = command.arguments[cpIndex + 1]
+
+        // Modern LWJGL native JAR MUST be on classpath; legacy classifier JAR MUST be extracted instead.
+        XCTAssertTrue(classpath.contains("lwjgl-3.3.3-natives-macos-arm64.jar"))
+        XCTAssertFalse(classpath.contains("lwjgl-platform-2.9.4-nightly-natives-osx.jar"))
+
+        let recordedExtractions = await recorder.extractedArchives
+        XCTAssertEqual(recordedExtractions.count, 1)
+        XCTAssertEqual(recordedExtractions.first?.archiveURL.lastPathComponent, "lwjgl-platform-2.9.4-nightly-natives-osx.jar")
+        XCTAssertEqual(recordedExtractions.first?.excludes, ["META-INF/"])
+    }
+
     // MARK: - Helpers
 
     private func makeResolvedVersion() -> ResolvedMinecraftVersion {
@@ -256,9 +331,18 @@ private struct MockArtifactPaths: ArtifactPathResolving {
     }
 }
 
+private actor NativeExtractionRecorder {
+    private(set) var extractedArchives: [NativeLibraryExtractionItem] = []
+
+    func record(_ items: [NativeLibraryExtractionItem]) {
+        extractedArchives.append(contentsOf: items)
+    }
+}
+
 private struct MockLaunchFilesystem: LaunchFilesystemPreparing {
     let rootPath: String
     let existingPaths: Set<String>
+    var extractionRecorder: NativeExtractionRecorder? = nil
 
     var assetsRootURL: URL { URL(fileURLWithPath: "\(rootPath)/assets") }
     var librariesRootURL: URL { URL(fileURLWithPath: "\(rootPath)/libraries") }
@@ -280,6 +364,13 @@ private struct MockLaunchFilesystem: LaunchFilesystemPreparing {
         nativesDirectoryURL: URL,
         logsDirectoryURL: URL
     ) async throws {}
+
+    func extractNativeLibraries(
+        _ archives: [NativeLibraryExtractionItem],
+        into destinationURL: URL
+    ) async throws {
+        await extractionRecorder?.record(archives)
+    }
 }
 
 private actor MockJavaProcessManager: JavaProcessManaging {
