@@ -42,5 +42,26 @@ let package = Package(
                 .swiftLanguageMode(.v6),
             ]
         ),
+        .testTarget(
+            name: "BlocksmithDomainTests",
+            dependencies: ["BlocksmithDomain"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        .testTarget(
+            name: "BlocksmithApplicationTests",
+            dependencies: ["BlocksmithApplication", "BlocksmithDomain"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        .testTarget(
+            name: "BlocksmithInfrastructureTests",
+            dependencies: ["BlocksmithInfrastructure", "BlocksmithDomain"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
     ]
 )
