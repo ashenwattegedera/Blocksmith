@@ -1,0 +1,75 @@
+{
+  "assetIndex": {
+    "id": "1.12",
+    "sha1": "1584b57c1a0b53b934238d3d4970a01a6b31031e",
+    "size": 170562,
+    "totalSize": 127739400,
+    "url": "https://launchermeta.mojang.com/v1/packages/1584b57c1a0b53b934238d3d4970a01a6b31031e/1.12.json"
+  },
+  "assets": "1.12",
+  "downloads": {
+    "client": {
+      "sha1": "0f275bc1547d01fa5f56ba34bdc87d78191e4706",
+      "size": 10180113,
+      "url": "https://launcher.mojang.com/v1/objects/0f275bc1547d01fa5f56ba34bdc87d78191e4706/client.jar"
+    }
+  },
+  "id": "1.12.2",
+  "libraries": [
+    {
+      "downloads": {
+        "artifact": {
+          "path": "com/mojang/brigadier/0.1.27/brigadier-0.1.27.jar",
+          "sha1": "1111111111111111111111111111111111111111",
+          "size": 72000,
+          "url": "https://libraries.mojang.com/com/mojang/brigadier/0.1.27/brigadier-0.1.27.jar"
+        }
+      },
+      "name": "com.mojang:brigadier:0.1.27"
+    },
+    {
+      "downloads": {
+        "classifiers": {
+          "natives-osx": {
+            "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-osx.jar",
+            "sha1": "d50b4d1234567890abcdef1234567890abcdef12",
+            "size": 456789,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-osx.jar"
+          },
+          "natives-windows": {
+            "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-windows.jar",
+            "sha1": "e60b4d1234567890abcdef1234567890abcdef12",
+            "size": 654321,
+            "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-windows.jar"
+          }
+        }
+      },
+      "extract": {
+        "exclude": [
+          "META-INF/"
+        ]
+      },
+      "name": "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209",
+      "natives": {
+        "osx": "natives-osx",
+        "windows": "natives-windows-${arch}"
+      },
+      "rules": [
+        {
+          "action": "allow"
+        },
+        {
+          "action": "disallow",
+          "os": {
+            "name": "linux"
+          }
+        }
+      ]
+    }
+  ],
+  "mainClass": "net.minecraft.client.main.Main",
+  "minecraftArguments": "--username ${auth_player_name} --version ${version_name} --gameDir ${game_directory} --assetsDir ${assets_root} --assetIndex ${assets_index_name} --uuid ${auth_uuid} --accessToken ${auth_access_token} --userType ${user_type} --versionType ${version_type}",
+  "releaseTime": "2017-09-18T08:39:46+00:00",
+  "time": "2017-09-18T08:39:46+00:00",
+  "type": "release"
+}

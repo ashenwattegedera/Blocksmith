@@ -63,5 +63,12 @@ let package = Package(
                 .swiftLanguageMode(.v6),
             ]
         ),
+        .testTarget(
+            name: "BlocksmithIntegrationTests",
+            dependencies: ["BlocksmithDomain", "BlocksmithApplication", "BlocksmithInfrastructure"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
     ]
 )
