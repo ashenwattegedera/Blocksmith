@@ -4,61 +4,61 @@ import BlocksmithDomain
 /// Native card representation of a single `MinecraftInstance`.
 struct InstanceCard: View {
     let instance: MinecraftInstance
+    var isSelected: Bool = false
+    let onPlay: () -> Void
+    let onEdit: () -> Void
+    let onOpenFolder: () -> Void
     let onRequestDelete: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                Image(systemName: instance.iconName ?? (instance.isModded ? "puzzlepiece.extension.fill" : "cube.fill"))
-                    .font(.system(size: 28))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 44, height: 44)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+        SurfaceCard(isSelected: isSelected) {
+            VStack(alignment: .leading, spacing: BlocksmithSpacing.sm) {
+                HStack(alignment: .top) {
+                    Image(systemName: instance.iconName ?? (instance.isModded ? "puzzlepiece.extension.fill" : "cube.fill"))
+                        .font(.system(size: 26))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: BlocksmithRadius.md))
 
-                Spacer()
+                    Spacer()
 
-                Text(loaderBadgeText)
-                    .font(.caption.weight(.medium))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.thinMaterial, in: Capsule())
-            }
+                    StatusBadge(
+                        text: loaderBadgeText,
+                        tint: instance.isModded ? .accentColor : .secondary
+                    )
+                }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(instance.name)
-                    .font(.headline)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: BlocksmithSpacing.xxs) {
+                    Text(instance.name)
+                        .font(.headline)
+                        .lineLimit(1)
 
-                Text("Minecraft \(instance.gameVersion)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+                    Text("Minecraft \(instance.gameVersion)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
 
-            Divider()
+                Divider()
 
-            HStack {
-                Text("\(instance.maximumMemoryMB) MB RAM")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Text("\(instance.maximumMemoryMB) MB RAM")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
 
-                Spacer()
+                    Spacer()
 
-                Text("Ready")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    Button("Play", systemImage: "play.fill", action: onPlay)
+                        .buttonStyle(.borderless)
+                        .font(.caption.weight(.medium))
+                }
             }
         }
-        .padding(14)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(.separator, lineWidth: 1)
+        .instanceContextMenu(
+            onPlay: onPlay,
+            onEdit: onEdit,
+            onOpenFolder: onOpenFolder,
+            onRequestDelete: onRequestDelete
         )
-        .contextMenu {
-            Button(role: .destructive, action: onRequestDelete) {
-                Label("Delete Instance", systemImage: "trash")
-            }
-        }
     }
 
     private var loaderBadgeText: String {

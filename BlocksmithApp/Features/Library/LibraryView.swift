@@ -3,16 +3,14 @@ import BlocksmithDomain
 
 /// Main Library screen displaying persisted Minecraft instances.
 struct LibraryView: View {
+    @Environment(\.openURL) private var openURL
+
     let section: SidebarSection
     @Bindable var viewModel: LibraryViewModel
 
     private var displayedInstances: [MinecraftInstance] {
         viewModel.filteredInstances(for: section)
     }
-
-    private let columns = [
-        GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 16),
-    ]
 
     var body: some View {
         Group {
@@ -22,15 +20,25 @@ struct LibraryView: View {
             } else if displayedInstances.isEmpty {
                 emptyStateView
             } else {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(displayedInstances) { instance in
-                            InstanceCard(instance: instance) {
-                                viewModel.instancePendingDeletion = instance
-                            }
-                        }
-                    }
-                    .padding(20)
+                switch viewModel.layoutMode {
+                case .grid:
+                    InstanceGrid(
+                        instances: displayedInstances,
+                        selectedInstanceID: $viewModel.selectedInstanceID,
+                        onPlay: { viewModel.requestLaunch($0) },
+                        onEdit: { viewModel.instanceBeingEdited = $0 },
+                        onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
+                        onRequestDelete: { viewModel.instancePendingDeletion = $0 }
+                    )
+                case .list:
+                    InstanceList(
+                        instances: displayedInstances,
+                        selectedInstanceID: $viewModel.selectedInstanceID,
+                        onPlay: { viewModel.requestLaunch($0) },
+                        onEdit: { viewModel.instanceBeingEdited = $0 },
+                        onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
+                        onRequestDelete: { viewModel.instancePendingDeletion = $0 }
+                    )
                 }
             }
         }
@@ -38,11 +46,43 @@ struct LibraryView: View {
         .searchable(text: $viewModel.searchText, prompt: "Filter instances")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                Picker("Layout", selection: $viewModel.layoutMode) {
+                    ForEach(LibraryLayoutMode.allCases) { mode in
+                        Label(mode.title, systemImage: mode.systemImage)
+                            .tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .help("Switch between Grid and List layout")
+
+                Menu {
+                    Picker("Sort By", selection: $viewModel.sortOrder) {
+                        ForEach(LibrarySortOrder.allCases) { order in
+                            Text(order.title).tag(order)
+                        }
+                    }
+                } label: {
+                    Label("Sort", systemImage: "arrow.up.arrow.down")
+                }
+                .help("Sort instances")
+
+                Button {
+                    if let selected = viewModel.selectedInstance {
+                        viewModel.instanceBeingEdited = selected
+                    }
+                } label: {
+                    Label("Edit Instance", systemImage: "slider.horizontal.3")
+                }
+                .disabled(viewModel.selectedInstance == nil)
+                .keyboardShortcut("e", modifiers: .command)
+                .help("Edit selected instance")
+
                 Button {
                     Task { await viewModel.loadInstances() }
                 } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
+                .keyboardShortcut("r", modifiers: .command)
                 .help("Reload instances from storage")
 
                 Button {
@@ -95,6 +135,19 @@ struct LibraryView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
+        .alert(
+            "Launch Unavailable in M2",
+            isPresented: Binding(
+                get: { viewModel.launchNoticeMessage != nil },
+                set: { if !$0 { viewModel.launchNoticeMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {
+                viewModel.launchNoticeMessage = nil
+            }
+        } message: {
+            Text(viewModel.launchNoticeMessage ?? "")
+        }
     }
 
     @ViewBuilder
@@ -113,7 +166,7 @@ struct LibraryView: View {
             } description: {
                 Text("Create an independent Minecraft instance to get started.")
             } actions: {
-                HStack(spacing: 12) {
+                HStack(spacing: BlocksmithSpacing.sm) {
                     Button("New Instance") {
                         viewModel.isPresentingNewInstanceSheet = true
                     }
