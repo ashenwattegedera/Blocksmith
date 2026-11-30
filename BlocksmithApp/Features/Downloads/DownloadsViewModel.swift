@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import BlocksmithApplication
+import BlocksmithDomain
 
 /// Filter options for the Downloads view.
 enum DownloadFilter: String, CaseIterable, Sendable, Identifiable {
@@ -21,16 +23,25 @@ enum DownloadFilter: String, CaseIterable, Sendable, Identifiable {
 }
 
 /// Presentation state and controls for `DownloadsView`.
-///
-/// Bound to real `DownloadEngine` events in Milestone 4.
 @MainActor
 @Observable
 final class DownloadsViewModel {
     private(set) var items: [DownloadItem]
+    private(set) var currentStage: InstallationStage?
+    private(set) var activeInstanceName: String?
+    private(set) var errorMessage: String?
+    private(set) var isInstalling: Bool = false
     var filter: DownloadFilter = .all
 
-    init(items: [DownloadItem] = []) {
+    private let installationCoordinator: InstallationCoordinating?
+    private var activeInstallTask: Task<Void, Never>?
+
+    init(
+        items: [DownloadItem] = [],
+        installationCoordinator: InstallationCoordinating? = nil
+    ) {
         self.items = items
+        self.installationCoordinator = installationCoordinator
     }
 
     var filteredItems: [DownloadItem] {
@@ -82,6 +93,9 @@ final class DownloadsViewModel {
     }
 
     func cancelAll() {
+        activeInstallTask?.cancel()
+        activeInstallTask = nil
+        isInstalling = false
         for index in items.indices where items[index].status.isActive {
             items[index].status = .cancelled
         }
@@ -89,5 +103,104 @@ final class DownloadsViewModel {
 
     func clearCompleted() {
         items.removeAll { $0.status.isFinished }
+    }
+
+    /// Starts an asynchronous 7-stage installation/verification run for the given instance.
+    func startInstallation(for instance: MinecraftInstance) {
+        activeInstallTask?.cancel()
+        activeInstallTask = nil
+
+        guard let installationCoordinator else {
+            errorMessage = "Installation coordinator is not configured."
+            isInstalling = false
+            return
+        }
+
+        items.removeAll()
+        activeInstanceName = instance.name
+        currentStage = .resolvingVersion
+        errorMessage = nil
+        isInstalling = true
+
+        activeInstallTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                for try await event in installationCoordinator.install(instance: instance) {
+                    if Task.isCancelled { break }
+                    currentStage = event.stage
+                    if let fileEvent = event.currentFileEvent {
+                        applyBatchEvent(fileEvent)
+                    }
+                }
+                isInstalling = false
+                activeInstallTask = nil
+            } catch is CancellationError {
+                markActiveItemsCancelled()
+                isInstalling = false
+                activeInstallTask = nil
+            } catch DownloadError.cancelled {
+                markActiveItemsCancelled()
+                isInstalling = false
+                activeInstallTask = nil
+            } catch {
+                errorMessage = error.localizedDescription
+                markActiveItemsCancelled()
+                isInstalling = false
+                activeInstallTask = nil
+            }
+        }
+    }
+
+    private func applyBatchEvent(_ event: DownloadBatchEvent) {
+        let mappedStatus = mapStatus(event.state)
+        let mappedSubtitle = switch event.state {
+        case .completed(let wasCacheHit) where wasCacheHit:
+            "\(event.subtitle) (cached)"
+        default:
+            event.subtitle
+        }
+
+        if let index = items.firstIndex(where: { $0.id == event.requestID }) {
+            items[index].subtitle = mappedSubtitle
+            items[index].bytesReceived = event.bytesReceived
+            if let totalBytes = event.totalBytes {
+                items[index].totalBytes = totalBytes
+            }
+            items[index].status = mappedStatus
+        } else {
+            items.append(
+                DownloadItem(
+                    id: event.requestID,
+                    title: event.title,
+                    subtitle: mappedSubtitle,
+                    bytesReceived: event.bytesReceived,
+                    totalBytes: event.totalBytes,
+                    status: mappedStatus
+                )
+            )
+        }
+    }
+
+    private func mapStatus(_ state: DownloadTransferState) -> DownloadItemStatus {
+        switch state {
+        case .queued:
+            .queued
+        case .downloading:
+            .downloading
+        case .verifying:
+            .verifying
+        case .completed:
+            .completed
+        case .failed(let message):
+            .failed(message)
+        case .cancelled:
+            .cancelled
+        }
+    }
+
+    private func markActiveItemsCancelled() {
+        for index in items.indices where items[index].status.isActive {
+            items[index].status = .cancelled
+        }
     }
 }

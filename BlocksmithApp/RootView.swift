@@ -1,4 +1,5 @@
 import SwiftUI
+import BlocksmithApplication
 
 /// Primary `NavigationSplitView` shell for Blocksmith.
 struct RootView: View {
@@ -6,9 +7,11 @@ struct RootView: View {
     @State private var libraryViewModel: LibraryViewModel
     @State private var downloadsViewModel: DownloadsViewModel
     @State private var consoleViewModel: ConsoleViewModel
+    private let installationCoordinator: InstallationCoordinating
 
     init(dependencies: AppDependencies, appState: AppState) {
         self.appState = appState
+        self.installationCoordinator = dependencies.installationCoordinator
         _libraryViewModel = State(initialValue: dependencies.makeLibraryViewModel())
         _downloadsViewModel = State(initialValue: dependencies.makeDownloadsViewModel())
         _consoleViewModel = State(initialValue: dependencies.makeConsoleViewModel())
@@ -36,6 +39,9 @@ struct RootView: View {
         } detail: {
             detailContent(for: appState.selectedSection ?? .libraryAll)
         }
+        .task {
+            await installationCoordinator.performStartupMaintenance()
+        }
     }
 
     @ViewBuilder
@@ -44,7 +50,11 @@ struct RootView: View {
         case .libraryAll, .libraryVanilla, .libraryModded, .libraryModpacks:
             LibraryView(
                 section: section,
-                viewModel: libraryViewModel
+                viewModel: libraryViewModel,
+                onInstall: { instance in
+                    downloadsViewModel.startInstallation(for: instance)
+                    appState.selectedSection = .downloads
+                }
             )
         case .downloads:
             DownloadsView(viewModel: downloadsViewModel)

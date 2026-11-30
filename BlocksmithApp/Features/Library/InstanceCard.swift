@@ -6,6 +6,7 @@ struct InstanceCard: View {
     let instance: MinecraftInstance
     var isSelected: Bool = false
     let onPlay: () -> Void
+    var onInstall: () -> Void = {}
     let onEdit: () -> Void
     let onOpenFolder: () -> Void
     let onRequestDelete: () -> Void
@@ -55,6 +56,7 @@ struct InstanceCard: View {
         }
         .instanceContextMenu(
             onPlay: onPlay,
+            onInstall: onInstall,
             onEdit: onEdit,
             onOpenFolder: onOpenFolder,
             onRequestDelete: onRequestDelete

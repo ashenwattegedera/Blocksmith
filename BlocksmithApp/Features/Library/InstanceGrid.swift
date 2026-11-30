@@ -6,6 +6,7 @@ struct InstanceGrid: View {
     let instances: [MinecraftInstance]
     @Binding var selectedInstanceID: UUID?
     let onPlay: (MinecraftInstance) -> Void
+    var onInstall: (MinecraftInstance) -> Void = { _ in }
     let onEdit: (MinecraftInstance) -> Void
     let onOpenFolder: (MinecraftInstance) -> Void
     let onRequestDelete: (MinecraftInstance) -> Void
@@ -22,6 +23,7 @@ struct InstanceGrid: View {
                         instance: instance,
                         isSelected: selectedInstanceID == instance.id,
                         onPlay: { onPlay(instance) },
+                        onInstall: { onInstall(instance) },
                         onEdit: { onEdit(instance) },
                         onOpenFolder: { onOpenFolder(instance) },
                         onRequestDelete: { onRequestDelete(instance) }

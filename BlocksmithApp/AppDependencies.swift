@@ -10,12 +10,32 @@ import BlocksmithInfrastructure
 final class AppDependencies {
     let instanceCoordinator: InstanceCoordinating
     let settingsCoordinator: SettingsCoordinating
+    let installationCoordinator: InstallationCoordinating
     let logger: AppLogging
 
     init(storagePaths: StoragePaths = .defaultApplicationSupport()) {
         let logger = OSLogLogger()
         let instanceRepository = FileInstanceRepository(paths: storagePaths)
         let settingsRepository = FileSettingsRepository(paths: storagePaths)
+        let httpClient = URLSessionHTTPClient()
+        let mojangClient = MojangAPIClient(
+            httpClient: httpClient,
+            paths: storagePaths,
+            logger: logger
+        )
+        let versionResolver = MinecraftVersionResolutionCoordinator(
+            metadataProvider: mojangClient,
+            logger: logger
+        )
+        let downloader = DownloadEngine(
+            httpClient: httpClient,
+            paths: storagePaths,
+            logger: logger
+        )
+        let storageMaintenance = StorageMaintenance(
+            paths: storagePaths,
+            logger: logger
+        )
 
         self.logger = logger
         self.instanceCoordinator = InstanceCoordinator(
@@ -25,6 +45,15 @@ final class AppDependencies {
         )
         self.settingsCoordinator = SettingsCoordinator(
             repository: settingsRepository,
+            logger: logger
+        )
+        self.installationCoordinator = InstallationCoordinator(
+            versionResolver: versionResolver,
+            downloader: downloader,
+            instanceRepository: instanceRepository,
+            settingsRepository: settingsRepository,
+            artifactPaths: storageMaintenance,
+            stagingManager: storageMaintenance,
             logger: logger
         )
     }
@@ -49,7 +78,7 @@ final class AppDependencies {
     }
 
     func makeDownloadsViewModel() -> DownloadsViewModel {
-        DownloadsViewModel()
+        DownloadsViewModel(installationCoordinator: installationCoordinator)
     }
 
     func makeConsoleViewModel() -> ConsoleViewModel {
