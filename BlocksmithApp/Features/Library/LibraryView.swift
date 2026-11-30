@@ -7,6 +7,7 @@ struct LibraryView: View {
 
     let section: SidebarSection
     @Bindable var viewModel: LibraryViewModel
+    var onPlay: ((MinecraftInstance) -> Void)? = nil
     var onInstall: (MinecraftInstance) -> Void = { _ in }
 
     private var displayedInstances: [MinecraftInstance] {
@@ -26,7 +27,13 @@ struct LibraryView: View {
                     InstanceGrid(
                         instances: displayedInstances,
                         selectedInstanceID: $viewModel.selectedInstanceID,
-                        onPlay: { viewModel.requestLaunch($0) },
+                        onPlay: { instance in
+                            if let onPlay {
+                                onPlay(instance)
+                            } else {
+                                viewModel.requestLaunch(instance)
+                            }
+                        },
                         onInstall: onInstall,
                         onEdit: { viewModel.instanceBeingEdited = $0 },
                         onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
@@ -36,7 +43,13 @@ struct LibraryView: View {
                     InstanceList(
                         instances: displayedInstances,
                         selectedInstanceID: $viewModel.selectedInstanceID,
-                        onPlay: { viewModel.requestLaunch($0) },
+                        onPlay: { instance in
+                            if let onPlay {
+                                onPlay(instance)
+                            } else {
+                                viewModel.requestLaunch(instance)
+                            }
+                        },
                         onInstall: onInstall,
                         onEdit: { viewModel.instanceBeingEdited = $0 },
                         onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
@@ -153,7 +166,7 @@ struct LibraryView: View {
             Text(viewModel.errorMessage ?? "")
         }
         .alert(
-            "Launch Unavailable in M2",
+            "Launch Notice",
             isPresented: Binding(
                 get: { viewModel.launchNoticeMessage != nil },
                 set: { if !$0 { viewModel.launchNoticeMessage = nil } }

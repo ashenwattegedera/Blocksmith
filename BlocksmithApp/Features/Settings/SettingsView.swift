@@ -121,12 +121,24 @@ struct SettingsView: View {
             }
 
             Section("Apple Silicon Runtime Detection") {
-                Text("Blocksmith detects installed JDKs via `/usr/libexec/java_home -V` and selects the Java major version declared by each Minecraft release (Java 8, 17, or 21+) in Milestone 5.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                JavaRuntimeDiscoverySection(
+                    runtimes: viewModel.discoveredJavaRuntimes,
+                    isDetecting: viewModel.isDetectingJava,
+                    note: viewModel.javaDetectionNote,
+                    selectedPath: viewModel.defaultJavaPathText,
+                    onDetect: { Task { await viewModel.detectJavaRuntimes() } },
+                    onSelect: { runtime in
+                        viewModel.defaultJavaPathText = runtime.executableURL.path
+                    }
+                )
             }
         }
         .formStyle(.grouped)
+        .task {
+            if viewModel.discoveredJavaRuntimes.isEmpty {
+                await viewModel.detectJavaRuntimes()
+            }
+        }
     }
 
     private var downloadsTab: some View {

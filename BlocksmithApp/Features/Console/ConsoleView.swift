@@ -2,10 +2,16 @@ import SwiftUI
 
 /// Native live log viewer with filtering, auto-scroll, and export.
 struct ConsoleView: View {
+    @Environment(\.openURL) private var openURL
     @Bindable var viewModel: ConsoleViewModel
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            if viewModel.isProcessRunning || (viewModel.lastExitCode != nil && viewModel.lastExitCode != 0) {
+                processStatusBar
+                Divider()
+            }
+
             if viewModel.filteredEntries.isEmpty {
                 emptyStateView
             } else {
@@ -61,13 +67,51 @@ struct ConsoleView: View {
         }
     }
 
+    @ViewBuilder
+    private var processStatusBar: some View {
+        if viewModel.isProcessRunning {
+            HStack(spacing: BlocksmithSpacing.sm) {
+                StatusBadge(text: "Running", tint: .green)
+                Text(viewModel.activeInstanceName ?? "Minecraft")
+                    .font(.subheadline.weight(.medium))
+                Spacer()
+                Button("Stop Process", role: .destructive) {
+                    Task { await viewModel.stopActiveProcess(force: false) }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+            .padding(.horizontal, BlocksmithSpacing.lg)
+            .padding(.vertical, BlocksmithSpacing.sm)
+            .background(.quaternary.opacity(0.4))
+        } else if let exitCode = viewModel.lastExitCode, exitCode != 0 {
+            HStack(spacing: BlocksmithSpacing.sm) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                Text("\(viewModel.activeInstanceName ?? "Minecraft") exited unexpectedly with status code \(exitCode).")
+                    .font(.subheadline)
+                Spacer()
+                if let crashURL = viewModel.crashReportURL {
+                    Button("Open Crash Report") {
+                        openURL(crashURL)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+            .padding(.horizontal, BlocksmithSpacing.lg)
+            .padding(.vertical, BlocksmithSpacing.sm)
+            .background(.red.opacity(0.1))
+        }
+    }
+
     private var emptyStateView: some View {
         ContentUnavailableView(
             viewModel.entries.isEmpty ? "Console Idle" : "No Matching Log Lines",
             systemImage: "terminal",
             description: Text(
                 viewModel.entries.isEmpty
-                    ? "Live Minecraft stdout, stderr, and crash diagnostics will stream here in Milestone 5."
+                    ? "Launch an instance to stream live Minecraft stdout, stderr, and crash diagnostics here."
                     : "No log lines match the current filter."
             )
         )

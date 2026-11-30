@@ -11,6 +11,7 @@ final class AppDependencies {
     let instanceCoordinator: InstanceCoordinating
     let settingsCoordinator: SettingsCoordinating
     let installationCoordinator: InstallationCoordinating
+    let launchCoordinator: LaunchCoordinating
     let logger: AppLogging
 
     init(storagePaths: StoragePaths = .defaultApplicationSupport()) {
@@ -36,11 +37,14 @@ final class AppDependencies {
             paths: storagePaths,
             logger: logger
         )
+        let javaResolver = JavaRuntimeDetector(logger: logger)
+        let processManager = JavaProcessManager(logger: logger)
 
         self.logger = logger
         self.instanceCoordinator = InstanceCoordinator(
             repository: instanceRepository,
             settingsRepository: settingsRepository,
+            runningProcessChecker: processManager,
             logger: logger
         )
         self.settingsCoordinator = SettingsCoordinator(
@@ -56,10 +60,23 @@ final class AppDependencies {
             stagingManager: storageMaintenance,
             logger: logger
         )
+        self.launchCoordinator = LaunchCoordinator(
+            instanceRepository: instanceRepository,
+            settingsRepository: settingsRepository,
+            versionResolver: versionResolver,
+            javaResolver: javaResolver,
+            artifactPaths: storageMaintenance,
+            launchFilesystem: storageMaintenance,
+            processManager: processManager,
+            logger: logger
+        )
     }
 
     func makeLibraryViewModel() -> LibraryViewModel {
-        LibraryViewModel(instanceCoordinator: instanceCoordinator)
+        LibraryViewModel(
+            instanceCoordinator: instanceCoordinator,
+            launchCoordinator: launchCoordinator
+        )
     }
 
     func makeInstanceEditorViewModel(
@@ -69,12 +86,16 @@ final class AppDependencies {
         InstanceEditorViewModel(
             instance: instance,
             instanceCoordinator: instanceCoordinator,
+            launchCoordinator: launchCoordinator,
             onSaved: onSaved
         )
     }
 
     func makeSettingsViewModel() -> SettingsViewModel {
-        SettingsViewModel(settingsCoordinator: settingsCoordinator)
+        SettingsViewModel(
+            settingsCoordinator: settingsCoordinator,
+            launchCoordinator: launchCoordinator
+        )
     }
 
     func makeDownloadsViewModel() -> DownloadsViewModel {
@@ -82,6 +103,6 @@ final class AppDependencies {
     }
 
     func makeConsoleViewModel() -> ConsoleViewModel {
-        ConsoleViewModel()
+        ConsoleViewModel(launchCoordinator: launchCoordinator)
     }
 }
