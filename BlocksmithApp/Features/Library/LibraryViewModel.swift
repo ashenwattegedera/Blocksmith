@@ -177,6 +177,16 @@ final class LibraryViewModel {
         instanceCoordinator.gameDirectoryURL(for: instance)
     }
 
+    func makeEditorViewModel(for instance: MinecraftInstance) -> InstanceEditorViewModel {
+        InstanceEditorViewModel(
+            instance: instance,
+            instanceCoordinator: instanceCoordinator,
+            onSaved: { [weak self] in
+                await self?.loadInstances()
+            }
+        )
+    }
+
     func requestLaunch(_ instance: MinecraftInstance) {
         launchNoticeMessage = "Launching \"\(instance.name)\" requires system Java detection and process execution, which arrive in Milestone 5."
     }

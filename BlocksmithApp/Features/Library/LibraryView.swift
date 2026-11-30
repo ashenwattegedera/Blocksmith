@@ -102,6 +102,9 @@ struct LibraryView: View {
                 await viewModel.createInstance(name: name, gameVersion: version, loader: loader)
             }
         }
+        .sheet(item: $viewModel.instanceBeingEdited) { instance in
+            InstanceEditorView(viewModel: viewModel.makeEditorViewModel(for: instance))
+        }
         .confirmationDialog(
             "Delete Instance?",
             isPresented: Binding(
