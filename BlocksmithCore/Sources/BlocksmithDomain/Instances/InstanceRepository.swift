@@ -11,6 +11,9 @@ public protocol InstanceRepository: Sendable {
     /// Persists a validated instance configuration and ensures its directory structure exists.
     func saveInstance(_ instance: MinecraftInstance) async throws
 
+    /// Atomically clones an existing instance's isolated game directory and resolved metadata to `clonedInstance`.
+    func cloneInstance(sourceID: UUID, clonedInstance: MinecraftInstance) async throws
+
     /// Removes the instance directory and configuration for the given identifier.
     func deleteInstance(id: UUID) async throws
 
