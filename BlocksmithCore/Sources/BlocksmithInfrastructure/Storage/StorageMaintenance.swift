@@ -5,11 +5,20 @@ import BlocksmithDomain
 /// and launch directory preparation.
 public actor StorageMaintenance: StagingManaging, ArtifactPathResolving, LaunchFilesystemPreparing {
     private let paths: StoragePaths
+    private let subprocessRunner: SubprocessRunning
+    private let unzipExecutableURL: URL
     private let logger: AppLogging
     private let fileStore = AtomicJSONFileStore()
 
-    public init(paths: StoragePaths, logger: AppLogging) {
+    public init(
+        paths: StoragePaths,
+        subprocessRunner: SubprocessRunning = FoundationSubprocessRunner(),
+        unzipExecutableURL: URL = URL(fileURLWithPath: "/usr/bin/unzip"),
+        logger: AppLogging
+    ) {
         self.paths = paths
+        self.subprocessRunner = subprocessRunner
+        self.unzipExecutableURL = unzipExecutableURL
         self.logger = logger
     }
 
@@ -150,6 +159,69 @@ public actor StorageMaintenance: StagingManaging, ArtifactPathResolving, LaunchF
                 try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
             } catch {
                 throw StorageError.ioFailure(path: directory.path, reason: error.localizedDescription)
+            }
+        }
+    }
+
+    public func extractNativeLibraries(
+        _ archives: [NativeLibraryExtractionItem],
+        into destinationURL: URL
+    ) async throws {
+        guard !archives.isEmpty else { return }
+
+        let fileManager = FileManager.default
+        do {
+            try fileManager.createDirectory(at: destinationURL, withIntermediateDirectories: true)
+        } catch {
+            throw StorageError.ioFailure(path: destinationURL.path, reason: error.localizedDescription)
+        }
+
+        for item in archives {
+            let namesResult = try await subprocessRunner.run(
+                executableURL: unzipExecutableURL,
+                arguments: ["-Z", "-1", item.archiveURL.path],
+                workingDirectoryURL: nil
+            )
+            guard namesResult.exitCode == 0 else {
+                throw LaunchError.processLaunchFailed(
+                    reason: "Failed to inspect native archive \(item.archiveURL.lastPathComponent)"
+                )
+            }
+
+            let entryPaths = namesResult.stdout.split(whereSeparator: \.isNewline).map(String.init)
+            try ArchivePathValidator.validateEntryPaths(entryPaths)
+
+            let infoResult = try await subprocessRunner.run(
+                executableURL: unzipExecutableURL,
+                arguments: ["-Z", item.archiveURL.path],
+                workingDirectoryURL: nil
+            )
+            if infoResult.exitCode == 0 {
+                try ArchivePathValidator.validateZipInfoListing(infoResult.stdout)
+            }
+
+            var arguments = ["-q", "-o", item.archiveURL.path, "-d", destinationURL.path]
+            if !item.excludes.isEmpty {
+                arguments.append("-x")
+                for exclude in item.excludes where !exclude.isEmpty {
+                    arguments.append(exclude.hasSuffix("/") ? "\(exclude)*" : exclude)
+                }
+            }
+
+            let extractResult = try await subprocessRunner.run(
+                executableURL: unzipExecutableURL,
+                arguments: arguments,
+                workingDirectoryURL: nil
+            )
+            guard extractResult.exitCode == 0 else {
+                let reason = [extractResult.stderr, extractResult.stdout]
+                    .joined(separator: " ")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                throw LaunchError.processLaunchFailed(
+                    reason: reason.isEmpty
+                        ? "Failed to extract native archive \(item.archiveURL.lastPathComponent)"
+                        : reason
+                )
             }
         }
     }
