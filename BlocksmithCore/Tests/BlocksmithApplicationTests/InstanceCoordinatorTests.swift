@@ -144,6 +144,14 @@ actor InMemoryInstanceRepository: InstanceRepository {
         storage[instance.id] = instance
     }
 
+    func cloneInstance(sourceID: UUID, clonedInstance: MinecraftInstance) async throws {
+        guard storage[sourceID] != nil else {
+            throw InstanceError.notFound(sourceID)
+        }
+        try clonedInstance.validate()
+        storage[clonedInstance.id] = clonedInstance
+    }
+
     func deleteInstance(id: UUID) async throws {
         guard storage.removeValue(forKey: id) != nil else {
             throw InstanceError.notFound(id)

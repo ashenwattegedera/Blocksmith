@@ -169,6 +169,38 @@ actor MockInstanceCoordinator: InstanceCoordinating {
         storage.remove(at: index)
     }
 
+    func cloneInstance(id: UUID, newName: String?) async throws -> MinecraftInstance {
+        let source = try await loadInstance(id: id)
+        let cloned = MinecraftInstance(
+            name: newName ?? "\(source.name) Copy",
+            gameVersion: source.gameVersion,
+            loader: source.loader,
+            minimumMemoryMB: source.minimumMemoryMB,
+            maximumMemoryMB: source.maximumMemoryMB,
+            iconName: source.iconName
+        )
+        storage.append(cloned)
+        return cloned
+    }
+
+    func exportInstance(id: UUID, to destinationURL: URL, options: InstanceExportOptions) async throws -> URL {
+        _ = try await loadInstance(id: id)
+        return destinationURL
+    }
+
+    func importInstance(from archiveURL: URL, nameOverride: String?) async throws -> MinecraftInstance {
+        let imported = MinecraftInstance(
+            name: nameOverride ?? archiveURL.deletingPathExtension().lastPathComponent,
+            gameVersion: "1.21.4"
+        )
+        storage.append(imported)
+        return imported
+    }
+
+    func availableMinecraftVersions(forceRefresh: Bool) async throws -> [VersionManifest.Summary] {
+        []
+    }
+
     nonisolated func gameDirectoryURL(for instance: MinecraftInstance) -> URL {
         URL(fileURLWithPath: "/tmp/blocksmith-app-tests/\(instance.id.uuidString)/minecraft", isDirectory: true)
     }
