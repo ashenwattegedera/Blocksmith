@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build-and-test:
+    name: Apple Silicon Build & Test
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Verify architecture module boundaries
+        run: |
+          if grep -rnE "import (SwiftUI|AppKit)" BlocksmithCore/Sources; then
+            echo "Error: BlocksmithCore must not import SwiftUI or AppKit."
+            exit 1
+          fi
+          INFRA_IMPORTS=$(grep -rn "import BlocksmithInfrastructure" BlocksmithApp || true)
+          NON_DI_IMPORTS=$(echo "$INFRA_IMPORTS" | grep -v "BlocksmithApp/AppDependencies.swift" || true)
+          if [ -n "$NON_DI_IMPORTS" ]; then
+            echo "Error: Only AppDependencies.swift may import BlocksmithInfrastructure:"
+            echo "$NON_DI_IMPORTS"
+            exit 1
+          fi
+          if grep -rn "FileManager" BlocksmithApp; then
+            echo "Error: Presentation layer must not access FileManager directly."
+            exit 1
+          fi
+
+      - name: Build BlocksmithCore
+        run: swift build --package-path BlocksmithCore
+
+      - name: Test BlocksmithCore
+        run: swift test --package-path BlocksmithCore
+
+      - name: Build and test Blocksmith macOS app
+        run: |
+          xcodebuild test \
+            -project Blocksmith.xcodeproj \
+            -scheme Blocksmith \
+            -destination 'platform=macOS,arch=arm64'
