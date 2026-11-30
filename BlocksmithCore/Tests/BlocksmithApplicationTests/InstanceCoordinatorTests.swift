@@ -116,6 +116,127 @@ final class InstanceCoordinatorTests: XCTestCase {
         let remaining = try await coordinator.listInstances()
         XCTAssertEqual(remaining.map(\.name), ["Two"])
     }
+
+    func testCloneInstanceAutoDeduplicatesNamesAndPreservesConfiguration() async throws {
+        let source = MinecraftInstance(
+            name: "Survival",
+            gameVersion: "1.21.4",
+            loader: LoaderConfiguration(type: .fabric, version: "0.16.9"),
+            minimumMemoryMB: 1024,
+            maximumMemoryMB: 6144,
+            jvmArguments: ["-XX:+UseG1GC"],
+            iconName: "leaf.fill"
+        )
+        let repo = InMemoryInstanceRepository(initial: [source])
+        let coordinator = InstanceCoordinator(
+            repository: repo,
+            settingsRepository: InMemorySettingsRepository(),
+            logger: NoOpLogger()
+        )
+
+        let firstClone = try await coordinator.cloneInstance(id: source.id, newName: nil)
+        XCTAssertEqual(firstClone.name, "Survival Copy")
+        XCTAssertNotEqual(firstClone.id, source.id)
+        XCTAssertEqual(firstClone.loader, source.loader)
+        XCTAssertEqual(firstClone.maximumMemoryMB, 6144)
+        XCTAssertEqual(firstClone.iconName, "leaf.fill")
+
+        let secondClone = try await coordinator.cloneInstance(id: source.id, newName: nil)
+        XCTAssertEqual(secondClone.name, "Survival Copy (2)")
+
+        do {
+            _ = try await coordinator.cloneInstance(id: source.id, newName: "survival copy")
+            XCTFail("Expected duplicateName error")
+        } catch let error as InstanceError {
+            XCTAssertEqual(error, .duplicateName("survival copy"))
+        }
+    }
+
+    func testCloneExportAndDeleteRejectWhileInstanceIsRunning() async throws {
+        let runningInstance = MinecraftInstance(name: "Running", gameVersion: "1.21.4")
+        let repo = InMemoryInstanceRepository(initial: [runningInstance])
+        let coordinator = InstanceCoordinator(
+            repository: repo,
+            settingsRepository: InMemorySettingsRepository(),
+            runningProcessChecker: ActiveProcessChecker(runningIDs: [runningInstance.id]),
+            archiver: InMemoryInstanceArchiver(),
+            logger: NoOpLogger()
+        )
+
+        do {
+            _ = try await coordinator.cloneInstance(id: runningInstance.id)
+            XCTFail("Expected instanceCurrentlyRunning on clone")
+        } catch let error as InstanceError {
+            XCTAssertEqual(error, .instanceCurrentlyRunning(runningInstance.id))
+        }
+
+        do {
+            _ = try await coordinator.exportInstance(
+                id: runningInstance.id,
+                to: URL(fileURLWithPath: "/tmp/out.zip")
+            )
+            XCTFail("Expected instanceCurrentlyRunning on export")
+        } catch let error as InstanceError {
+            XCTAssertEqual(error, .instanceCurrentlyRunning(runningInstance.id))
+        }
+
+        do {
+            try await coordinator.deleteInstance(id: runningInstance.id)
+            XCTFail("Expected instanceCurrentlyRunning on delete")
+        } catch let error as InstanceError {
+            XCTAssertEqual(error, .instanceCurrentlyRunning(runningInstance.id))
+        }
+    }
+
+    func testExportAndImportDeduplicateCollidingNames() async throws {
+        let existing = MinecraftInstance(name: "Adventure Pack", gameVersion: "1.21.4")
+        let repo = InMemoryInstanceRepository(initial: [existing])
+        let archiver = InMemoryInstanceArchiver(importedStub: MinecraftInstance(name: "Adventure Pack", gameVersion: "1.21.4"))
+        let coordinator = InstanceCoordinator(
+            repository: repo,
+            settingsRepository: InMemorySettingsRepository(),
+            archiver: archiver,
+            logger: NoOpLogger()
+        )
+
+        let archiveURL = URL(fileURLWithPath: "/tmp/adventure.blocksmith.zip")
+        let exported = try await coordinator.exportInstance(id: existing.id, to: archiveURL)
+        XCTAssertEqual(exported, archiveURL)
+
+        let imported = try await coordinator.importInstance(from: archiveURL, nameOverride: nil)
+        XCTAssertEqual(imported.name, "Adventure Pack (Imported)")
+    }
+}
+
+private struct ActiveProcessChecker: RunningProcessChecking {
+    let runningIDs: Set<UUID>
+    func isRunning(instanceID: UUID) async -> Bool {
+        runningIDs.contains(instanceID)
+    }
+}
+
+private actor InMemoryInstanceArchiver: InstanceArchiving {
+    private let importedStub: MinecraftInstance
+
+    init(importedStub: MinecraftInstance = MinecraftInstance(name: "Stub", gameVersion: "1.21.4")) {
+        self.importedStub = importedStub
+    }
+
+    func exportInstance(
+        _ instance: MinecraftInstance,
+        to destinationURL: URL,
+        options: InstanceExportOptions
+    ) async throws -> URL {
+        destinationURL
+    }
+
+    func importInstance(from archiveURL: URL, resolvedName: String?) async throws -> MinecraftInstance {
+        var result = importedStub
+        if let resolvedName {
+            result.name = resolvedName
+        }
+        return result
+    }
 }
 
 actor InMemoryInstanceRepository: InstanceRepository {
@@ -142,6 +263,14 @@ actor InMemoryInstanceRepository: InstanceRepository {
     func saveInstance(_ instance: MinecraftInstance) async throws {
         try instance.validate()
         storage[instance.id] = instance
+    }
+
+    func cloneInstance(sourceID: UUID, clonedInstance: MinecraftInstance) async throws {
+        guard storage[sourceID] != nil else {
+            throw InstanceError.notFound(sourceID)
+        }
+        try clonedInstance.validate()
+        storage[clonedInstance.id] = clonedInstance
     }
 
     func deleteInstance(id: UUID) async throws {

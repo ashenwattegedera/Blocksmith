@@ -6,6 +6,8 @@ public final class InstanceCoordinator: InstanceCoordinating, Sendable {
     private let repository: InstanceRepository
     private let settingsRepository: SettingsRepository
     private let runningProcessChecker: (any RunningProcessChecking)?
+    private let archiver: (any InstanceArchiving)?
+    private let versionResolver: (any MinecraftVersionResolving)?
     private let logger: AppLogging
 
     /// Creates an `InstanceCoordinator`.
@@ -13,11 +15,15 @@ public final class InstanceCoordinator: InstanceCoordinating, Sendable {
         repository: InstanceRepository,
         settingsRepository: SettingsRepository,
         runningProcessChecker: (any RunningProcessChecking)? = nil,
+        archiver: (any InstanceArchiving)? = nil,
+        versionResolver: (any MinecraftVersionResolving)? = nil,
         logger: AppLogging
     ) {
         self.repository = repository
         self.settingsRepository = settingsRepository
         self.runningProcessChecker = runningProcessChecker
+        self.archiver = archiver
+        self.versionResolver = versionResolver
         self.logger = logger
     }
 
@@ -89,9 +95,105 @@ public final class InstanceCoordinator: InstanceCoordinating, Sendable {
         return sanitized
     }
 
+    public func cloneInstance(id: UUID, newName: String? = nil) async throws -> MinecraftInstance {
+        if await runningProcessChecker?.isRunning(instanceID: id) == true {
+            throw InstanceError.instanceCurrentlyRunning(id)
+        }
+
+        let source = try await repository.loadInstance(id: id)
+        let existing = try await repository.listInstances()
+        let resolvedName = try resolveCloneName(
+            requested: newName,
+            sourceName: source.name,
+            existing: existing
+        )
+
+        let cloned = MinecraftInstance(
+            schemaVersion: MinecraftInstance.currentSchemaVersion,
+            id: UUID(),
+            name: resolvedName,
+            gameVersion: source.gameVersion,
+            loader: source.loader,
+            javaPath: source.javaPath,
+            minimumMemoryMB: source.minimumMemoryMB,
+            maximumMemoryMB: source.maximumMemoryMB,
+            jvmArguments: source.jvmArguments,
+            gameArguments: source.gameArguments,
+            relativeGameDirectory: source.relativeGameDirectory,
+            iconName: source.iconName,
+            createdAt: Date(),
+            lastPlayedAt: nil
+        )
+        try cloned.validate()
+        try await repository.cloneInstance(sourceID: id, clonedInstance: cloned)
+        logger.info("Cloned instance \(id.uuidString) -> \(cloned.id.uuidString) (\(cloned.name))", category: .instances)
+        return cloned
+    }
+
+    public func exportInstance(
+        id: UUID,
+        to destinationURL: URL,
+        options: InstanceExportOptions = InstanceExportOptions()
+    ) async throws -> URL {
+        if await runningProcessChecker?.isRunning(instanceID: id) == true {
+            throw InstanceError.instanceCurrentlyRunning(id)
+        }
+        guard let archiver else {
+            throw InstanceError.archiveOperationFailed(
+                path: destinationURL.path,
+                reason: "Instance archiver is not configured."
+            )
+        }
+
+        let instance = try await repository.loadInstance(id: id)
+        return try await archiver.exportInstance(instance, to: destinationURL, options: options)
+    }
+
+    public func importInstance(
+        from archiveURL: URL,
+        nameOverride: String? = nil
+    ) async throws -> MinecraftInstance {
+        guard let archiver else {
+            throw InstanceError.archiveOperationFailed(
+                path: archiveURL.path,
+                reason: "Instance archiver is not configured."
+            )
+        }
+
+        let existing = try await repository.listInstances()
+        if let explicitName = nameOverride?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !explicitName.isEmpty {
+            if existing.contains(where: { $0.name.compare(explicitName, options: .caseInsensitive) == .orderedSame }) {
+                throw InstanceError.duplicateName(explicitName)
+            }
+            return try await archiver.importInstance(from: archiveURL, resolvedName: explicitName)
+        }
+
+        var imported = try await archiver.importInstance(from: archiveURL, resolvedName: nil)
+        if existing.contains(where: { $0.name.compare(imported.name, options: .caseInsensitive) == .orderedSame }) {
+            let uniqueName = deduplicatedName(
+                base: "\(imported.name) (Imported)",
+                numberedPrefix: "\(imported.name) (Imported ",
+                numberedSuffix: ")",
+                existing: existing
+            )
+            imported.name = uniqueName
+            try await repository.saveInstance(imported)
+        }
+        return imported
+    }
+
+    public func availableMinecraftVersions(forceRefresh: Bool = false) async throws -> [VersionManifest.Summary] {
+        guard let versionResolver else {
+            return []
+        }
+        let manifest = try await versionResolver.listAvailableVersions(forceRefresh: forceRefresh)
+        return manifest.versions
+    }
+
     public func deleteInstance(id: UUID) async throws {
         if await runningProcessChecker?.isRunning(instanceID: id) == true {
-            throw LaunchError.instanceAlreadyRunning(id)
+            throw InstanceError.instanceCurrentlyRunning(id)
         }
         try await repository.deleteInstance(id: id)
         logger.info("Deleted instance \(id.uuidString)", category: .instances)
@@ -99,5 +201,41 @@ public final class InstanceCoordinator: InstanceCoordinating, Sendable {
 
     public func gameDirectoryURL(for instance: MinecraftInstance) -> URL {
         repository.gameDirectoryURL(for: instance)
+    }
+
+    private func resolveCloneName(
+        requested: String?,
+        sourceName: String,
+        existing: [MinecraftInstance]
+    ) throws -> String {
+        if let requested = requested?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !requested.isEmpty {
+            if existing.contains(where: { $0.name.compare(requested, options: .caseInsensitive) == .orderedSame }) {
+                throw InstanceError.duplicateName(requested)
+            }
+            return requested
+        }
+
+        return deduplicatedName(
+            base: "\(sourceName) Copy",
+            numberedPrefix: "\(sourceName) Copy (",
+            numberedSuffix: ")",
+            existing: existing
+        )
+    }
+
+    private func deduplicatedName(
+        base: String,
+        numberedPrefix: String,
+        numberedSuffix: String,
+        existing: [MinecraftInstance]
+    ) -> String {
+        var candidate = base
+        var suffix = 2
+        while existing.contains(where: { $0.name.compare(candidate, options: .caseInsensitive) == .orderedSame }) {
+            candidate = "\(numberedPrefix)\(suffix)\(numberedSuffix)"
+            suffix += 1
+        }
+        return candidate
     }
 }

@@ -113,4 +113,91 @@ final class FileInstanceRepositoryTests: XCTestCase {
         let preserved = try String(contentsOf: configURL, encoding: .utf8)
         XCTAssertEqual(preserved, futureJSON)
     }
+
+    func testCloneCopiesIsolatedMinecraftFilesWithoutDuplicatingSharedCacheOrLogs() async throws {
+        let source = MinecraftInstance(
+            name: "Source Survival",
+            gameVersion: "1.21.4",
+            loader: LoaderConfiguration(type: .fabric, version: "0.16.9"),
+            minimumMemoryMB: 1024,
+            maximumMemoryMB: 4096,
+            iconName: "flame.fill"
+        )
+        try await repository.saveInstance(source)
+
+        // Seed isolated game files, resolved metadata, old logs, and global shared directories.
+        let sourceGameDir = repository.gameDirectoryURL(for: source)
+        let worldDir = sourceGameDir.appendingPathComponent("saves/MyWorld", isDirectory: true)
+        try FileManager.default.createDirectory(at: worldDir, withIntermediateDirectories: true)
+        let levelURL = worldDir.appendingPathComponent("level.dat")
+        try Data("world-seed-data".utf8).write(to: levelURL)
+
+        let modURL = sourceGameDir.appendingPathComponent("mods/sodium.jar")
+        try Data("mod-jar-bytes".utf8).write(to: modURL)
+
+        let configURL = sourceGameDir.appendingPathComponent("config/sodium.json")
+        try Data(#"{"vsync":true}"#.utf8).write(to: configURL)
+
+        let oldLogURL = paths.instanceLogsDirectory(for: source.id).appendingPathComponent("old.log")
+        try Data("old log content".utf8).write(to: oldLogURL)
+
+        let resolvedMetaURL = paths.instanceMetadataDirectory(for: source.id).appendingPathComponent("resolved_version.json")
+        try Data(#"{"versionID":"1.21.4"}"#.utf8).write(to: resolvedMetaURL)
+
+        try FileManager.default.createDirectory(at: paths.assetsDirectory, withIntermediateDirectories: true)
+        try Data("shared-asset".utf8).write(to: paths.assetsDirectory.appendingPathComponent("shared.bin"))
+        try FileManager.default.createDirectory(at: paths.librariesDirectory, withIntermediateDirectories: true)
+        try Data("shared-lib".utf8).write(to: paths.librariesDirectory.appendingPathComponent("shared.jar"))
+
+        let cloned = MinecraftInstance(
+            name: "Cloned Survival",
+            gameVersion: source.gameVersion,
+            loader: source.loader,
+            minimumMemoryMB: source.minimumMemoryMB,
+            maximumMemoryMB: source.maximumMemoryMB,
+            iconName: source.iconName
+        )
+        try await repository.cloneInstance(sourceID: source.id, clonedInstance: cloned)
+
+        let clonedGameDir = repository.gameDirectoryURL(for: cloned)
+        let clonedLevelURL = clonedGameDir.appendingPathComponent("saves/MyWorld/level.dat")
+        let clonedModURL = clonedGameDir.appendingPathComponent("mods/sodium.jar")
+        let clonedConfigURL = clonedGameDir.appendingPathComponent("config/sodium.json")
+        XCTAssertEqual(try Data(contentsOf: clonedLevelURL), Data("world-seed-data".utf8))
+        XCTAssertEqual(try Data(contentsOf: clonedModURL), Data("mod-jar-bytes".utf8))
+        XCTAssertEqual(try Data(contentsOf: clonedConfigURL), Data(#"{"vsync":true}"#.utf8))
+
+        // Mutating cloned file must remain completely isolated from source.
+        try Data("modified-cloned-world".utf8).write(to: clonedLevelURL)
+        XCTAssertEqual(try Data(contentsOf: levelURL), Data("world-seed-data".utf8))
+
+        // Resolved metadata is preserved, while logs and shared global caches are NOT duplicated.
+        XCTAssertTrue(
+            FileManager.default.fileExists(
+                atPath: paths.instanceMetadataDirectory(for: cloned.id).appendingPathComponent("resolved_version.json").path
+            )
+        )
+        XCTAssertFalse(
+            FileManager.default.fileExists(
+                atPath: paths.instanceLogsDirectory(for: cloned.id).appendingPathComponent("old.log").path
+            )
+        )
+        let clonedInstanceRoot = paths.instanceDirectory(for: cloned.id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: clonedInstanceRoot.appendingPathComponent("assets").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: clonedInstanceRoot.appendingPathComponent("libraries").path))
+    }
+
+    func testCloneMissingSourceThrowsNotFoundAndLeavesNoOrphanDirectory() async throws {
+        let missingID = UUID()
+        let cloned = MinecraftInstance(name: "Orphan Attempt", gameVersion: "1.21.4")
+
+        do {
+            try await repository.cloneInstance(sourceID: missingID, clonedInstance: cloned)
+            XCTFail("Expected notFound error")
+        } catch let error as InstanceError {
+            XCTAssertEqual(error, .notFound(missingID))
+        }
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: paths.instanceDirectory(for: cloned.id).path))
+    }
 }

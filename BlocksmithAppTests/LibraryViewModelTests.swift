@@ -117,6 +117,43 @@ final class LibraryViewModelTests: XCTestCase {
         viewModel.requestLaunch(newer)
         XCTAssertNotNil(viewModel.launchNoticeMessage)
     }
+
+    func testCreateRequestCloneExportImportAndVersionLoading() async {
+        let coordinator = MockInstanceCoordinator()
+        let viewModel = LibraryViewModel(instanceCoordinator: coordinator)
+
+        let created = await viewModel.createInstance(
+            CreateInstanceRequest(
+                name: "Custom Memory Pack",
+                gameVersion: "1.21.4",
+                loader: nil,
+                minimumMemoryMB: 1024,
+                maximumMemoryMB: 8192,
+                iconName: "flame.fill"
+            )
+        )
+        XCTAssertTrue(created)
+        XCTAssertEqual(viewModel.instances.first?.maximumMemoryMB, 8192)
+        XCTAssertEqual(viewModel.instances.first?.iconName, "flame.fill")
+
+        let source = viewModel.instances[0]
+        let cloned = await viewModel.cloneInstance(source)
+        XCTAssertEqual(cloned?.name, "Custom Memory Pack Copy")
+        XCTAssertEqual(viewModel.instances.count, 2)
+        XCTAssertNotNil(viewModel.statusMessage)
+
+        let exportURL = URL(fileURLWithPath: "/tmp/\(viewModel.suggestedExportFileName(for: source))")
+        let didExport = await viewModel.exportInstance(source, to: exportURL)
+        XCTAssertTrue(didExport)
+        XCTAssertEqual(exportURL.lastPathComponent, "Custom-Memory-Pack.blocksmith.zip")
+
+        let imported = await viewModel.importInstance(from: exportURL)
+        XCTAssertEqual(imported?.name, "Custom-Memory-Pack.blocksmith")
+        XCTAssertEqual(viewModel.instances.count, 3)
+
+        await viewModel.loadAvailableVersions()
+        XCTAssertTrue(viewModel.availableVersions.isEmpty)
+    }
 }
 
 actor MockInstanceCoordinator: InstanceCoordinating {
@@ -143,6 +180,8 @@ actor MockInstanceCoordinator: InstanceCoordinating {
             name: trimmed,
             gameVersion: request.gameVersion,
             loader: request.loader,
+            minimumMemoryMB: request.minimumMemoryMB ?? MinecraftInstance.defaultMinimumMemoryMB,
+            maximumMemoryMB: request.maximumMemoryMB ?? MinecraftInstance.defaultMaximumMemoryMB,
             iconName: request.iconName
         )
         try instance.validate()
@@ -167,6 +206,38 @@ actor MockInstanceCoordinator: InstanceCoordinating {
             throw InstanceError.notFound(id)
         }
         storage.remove(at: index)
+    }
+
+    func cloneInstance(id: UUID, newName: String?) async throws -> MinecraftInstance {
+        let source = try await loadInstance(id: id)
+        let cloned = MinecraftInstance(
+            name: newName ?? "\(source.name) Copy",
+            gameVersion: source.gameVersion,
+            loader: source.loader,
+            minimumMemoryMB: source.minimumMemoryMB,
+            maximumMemoryMB: source.maximumMemoryMB,
+            iconName: source.iconName
+        )
+        storage.append(cloned)
+        return cloned
+    }
+
+    func exportInstance(id: UUID, to destinationURL: URL, options: InstanceExportOptions) async throws -> URL {
+        _ = try await loadInstance(id: id)
+        return destinationURL
+    }
+
+    func importInstance(from archiveURL: URL, nameOverride: String?) async throws -> MinecraftInstance {
+        let imported = MinecraftInstance(
+            name: nameOverride ?? archiveURL.deletingPathExtension().lastPathComponent,
+            gameVersion: "1.21.4"
+        )
+        storage.append(imported)
+        return imported
+    }
+
+    func availableMinecraftVersions(forceRefresh: Bool) async throws -> [VersionManifest.Summary] {
+        []
     }
 
     nonisolated func gameDirectoryURL(for instance: MinecraftInstance) -> URL {

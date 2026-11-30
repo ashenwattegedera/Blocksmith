@@ -104,9 +104,9 @@ final class LaunchCoordinatorTests: XCTestCase {
 
         do {
             try await coordinator.deleteInstance(id: instance.id)
-            XCTFail("Expected instanceAlreadyRunning")
-        } catch let error as LaunchError {
-            XCTAssertEqual(error, .instanceAlreadyRunning(instance.id))
+            XCTFail("Expected instanceCurrentlyRunning")
+        } catch let error as InstanceError {
+            XCTAssertEqual(error, .instanceCurrentlyRunning(instance.id))
         }
 
         // Still present in repository
@@ -169,6 +169,11 @@ private actor MockLaunchInstanceRepository: InstanceRepository {
 
     func saveInstance(_ instance: MinecraftInstance) async throws {
         storage[instance.id] = instance
+    }
+
+    func cloneInstance(sourceID: UUID, clonedInstance: MinecraftInstance) async throws {
+        guard storage[sourceID] != nil else { throw InstanceError.notFound(sourceID) }
+        storage[clonedInstance.id] = clonedInstance
     }
 
     func deleteInstance(id: UUID) async throws {

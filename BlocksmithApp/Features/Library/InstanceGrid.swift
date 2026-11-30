@@ -5,9 +5,12 @@ import BlocksmithDomain
 struct InstanceGrid: View {
     let instances: [MinecraftInstance]
     @Binding var selectedInstanceID: UUID?
+    var runningInstanceIDs: Set<UUID> = []
     let onPlay: (MinecraftInstance) -> Void
     var onInstall: (MinecraftInstance) -> Void = { _ in }
     let onEdit: (MinecraftInstance) -> Void
+    var onClone: (MinecraftInstance) -> Void = { _ in }
+    var onExport: (MinecraftInstance) -> Void = { _ in }
     let onOpenFolder: (MinecraftInstance) -> Void
     let onRequestDelete: (MinecraftInstance) -> Void
 
@@ -22,9 +25,12 @@ struct InstanceGrid: View {
                     InstanceCard(
                         instance: instance,
                         isSelected: selectedInstanceID == instance.id,
+                        isRunning: runningInstanceIDs.contains(instance.id),
                         onPlay: { onPlay(instance) },
                         onInstall: { onInstall(instance) },
                         onEdit: { onEdit(instance) },
+                        onClone: { onClone(instance) },
+                        onExport: { onExport(instance) },
                         onOpenFolder: { onOpenFolder(instance) },
                         onRequestDelete: { onRequestDelete(instance) }
                     )

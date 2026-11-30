@@ -39,12 +39,15 @@ final class AppDependencies {
         )
         let javaResolver = JavaRuntimeDetector(logger: logger)
         let processManager = JavaProcessManager(logger: logger)
+        let instanceArchiver = LocalInstanceArchiver(paths: storagePaths, logger: logger)
 
         self.logger = logger
         self.instanceCoordinator = InstanceCoordinator(
             repository: instanceRepository,
             settingsRepository: settingsRepository,
             runningProcessChecker: processManager,
+            archiver: instanceArchiver,
+            versionResolver: versionResolver,
             logger: logger
         )
         self.settingsCoordinator = SettingsCoordinator(
@@ -75,7 +78,8 @@ final class AppDependencies {
     func makeLibraryViewModel() -> LibraryViewModel {
         LibraryViewModel(
             instanceCoordinator: instanceCoordinator,
-            launchCoordinator: launchCoordinator
+            launchCoordinator: launchCoordinator,
+            settingsCoordinator: settingsCoordinator
         )
     }
 

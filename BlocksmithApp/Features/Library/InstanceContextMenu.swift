@@ -5,6 +5,8 @@ struct InstanceContextMenuModifier: ViewModifier {
     let onPlay: () -> Void
     let onInstall: () -> Void
     let onEdit: () -> Void
+    let onClone: () -> Void
+    let onExport: () -> Void
     let onOpenFolder: () -> Void
     let onRequestDelete: () -> Void
 
@@ -20,6 +22,14 @@ struct InstanceContextMenuModifier: ViewModifier {
 
             Button(action: onEdit) {
                 Label("Edit Instance…", systemImage: "slider.horizontal.3")
+            }
+
+            Button(action: onClone) {
+                Label("Clone Instance", systemImage: "plus.square.on.square")
+            }
+
+            Button(action: onExport) {
+                Label("Export Archive…", systemImage: "square.and.arrow.up")
             }
 
             Button(action: onOpenFolder) {
@@ -40,6 +50,8 @@ extension View {
         onPlay: @escaping () -> Void,
         onInstall: @escaping () -> Void = {},
         onEdit: @escaping () -> Void,
+        onClone: @escaping () -> Void = {},
+        onExport: @escaping () -> Void = {},
         onOpenFolder: @escaping () -> Void,
         onRequestDelete: @escaping () -> Void
     ) -> some View {
@@ -48,6 +60,8 @@ extension View {
                 onPlay: onPlay,
                 onInstall: onInstall,
                 onEdit: onEdit,
+                onClone: onClone,
+                onExport: onExport,
                 onOpenFolder: onOpenFolder,
                 onRequestDelete: onRequestDelete
             )

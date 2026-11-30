@@ -48,26 +48,36 @@ enum LibrarySortOrder: String, CaseIterable, Sendable, Identifiable {
 final class LibraryViewModel {
     private(set) var instances: [MinecraftInstance] = []
     private(set) var runningInstanceIDs: Set<UUID> = []
+    private(set) var availableVersions: [VersionManifest.Summary] = []
+    private(set) var isLoadingVersions = false
+    private(set) var defaultMinimumMemoryMB: Int = MinecraftInstance.defaultMinimumMemoryMB
+    private(set) var defaultMaximumMemoryMB: Int = MinecraftInstance.defaultMaximumMemoryMB
     private(set) var isLoading = false
     var layoutMode: LibraryLayoutMode = .grid
     var sortOrder: LibrarySortOrder = .recent
     var searchText = ""
     var selectedInstanceID: UUID?
     var errorMessage: String?
+    var statusMessage: String?
     var launchNoticeMessage: String?
     var instancePendingDeletion: MinecraftInstance?
     var instanceBeingEdited: MinecraftInstance?
+    var instancePendingExport: MinecraftInstance?
     var isPresentingNewInstanceSheet = false
+    var isPresentingImportPicker = false
 
     private let instanceCoordinator: InstanceCoordinating
     private let launchCoordinator: LaunchCoordinating?
+    private let settingsCoordinator: SettingsCoordinating?
 
     init(
         instanceCoordinator: InstanceCoordinating,
-        launchCoordinator: LaunchCoordinating? = nil
+        launchCoordinator: LaunchCoordinating? = nil,
+        settingsCoordinator: SettingsCoordinating? = nil
     ) {
         self.instanceCoordinator = instanceCoordinator
         self.launchCoordinator = launchCoordinator
+        self.settingsCoordinator = settingsCoordinator
     }
 
     var selectedInstance: MinecraftInstance? {
@@ -112,9 +122,27 @@ final class LibraryViewModel {
             if let selectedInstanceID, !instances.contains(where: { $0.id == selectedInstanceID }) {
                 self.selectedInstanceID = nil
             }
+            await refreshRunningInstances()
+            await loadCreationDefaults()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadCreationDefaults() async {
+        guard let settingsCoordinator else { return }
+        if let settings = try? await settingsCoordinator.loadSettings() {
+            defaultMinimumMemoryMB = settings.defaultMinimumMemoryMB
+            defaultMaximumMemoryMB = settings.defaultMaximumMemoryMB
+        }
+    }
+
+    func loadAvailableVersions(forceRefresh: Bool = false) async {
+        isLoadingVersions = true
+        defer { isLoadingVersions = false }
+        if let versions = try? await instanceCoordinator.availableMinecraftVersions(forceRefresh: forceRefresh) {
+            availableVersions = versions
         }
     }
 
@@ -123,23 +151,82 @@ final class LibraryViewModel {
         gameVersion: String,
         loader: LoaderConfiguration? = nil
     ) async -> Bool {
-        do {
-            let created = try await instanceCoordinator.createInstance(
-                CreateInstanceRequest(
-                    name: name,
-                    gameVersion: gameVersion,
-                    loader: loader,
-                    iconName: loader?.isModded == true ? "puzzlepiece.extension.fill" : "cube.fill"
-                )
+        await createInstance(
+            CreateInstanceRequest(
+                name: name,
+                gameVersion: gameVersion,
+                loader: loader,
+                iconName: loader?.isModded == true ? "puzzlepiece.extension.fill" : "cube.fill"
             )
+        )
+    }
+
+    func createInstance(_ request: CreateInstanceRequest) async -> Bool {
+        do {
+            let created = try await instanceCoordinator.createInstance(request)
             instances = try await instanceCoordinator.listInstances()
             selectedInstanceID = created.id
             errorMessage = nil
+            statusMessage = nil
             return true
         } catch {
             errorMessage = error.localizedDescription
             return false
         }
+    }
+
+    func cloneInstance(_ instance: MinecraftInstance, newName: String? = nil) async -> MinecraftInstance? {
+        do {
+            let cloned = try await instanceCoordinator.cloneInstance(id: instance.id, newName: newName)
+            instances = try await instanceCoordinator.listInstances()
+            selectedInstanceID = cloned.id
+            errorMessage = nil
+            statusMessage = "Cloned \"\(instance.name)\" as \"\(cloned.name)\"."
+            return cloned
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    func exportInstance(_ instance: MinecraftInstance, to destinationURL: URL) async -> Bool {
+        do {
+            let exportedURL = try await instanceCoordinator.exportInstance(
+                id: instance.id,
+                to: destinationURL,
+                options: InstanceExportOptions()
+            )
+            errorMessage = nil
+            statusMessage = "Exported \"\(instance.name)\" to \(exportedURL.lastPathComponent)."
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func importInstance(from archiveURL: URL, nameOverride: String? = nil) async -> MinecraftInstance? {
+        do {
+            let imported = try await instanceCoordinator.importInstance(from: archiveURL, nameOverride: nameOverride)
+            instances = try await instanceCoordinator.listInstances()
+            selectedInstanceID = imported.id
+            errorMessage = nil
+            statusMessage = "Imported \"\(imported.name)\" (Minecraft \(imported.gameVersion))."
+            return imported
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    func suggestedExportFileName(for instance: MinecraftInstance) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        let sanitized = instance.name
+            .components(separatedBy: allowed.inverted)
+            .filter { !$0.isEmpty }
+            .joined(separator: "-")
+        let base = sanitized.isEmpty ? "instance" : sanitized
+        return "\(base).blocksmith.zip"
     }
 
     func updateInstance(_ instance: MinecraftInstance) async -> Bool {

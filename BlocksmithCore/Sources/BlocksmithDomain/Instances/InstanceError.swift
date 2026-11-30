@@ -23,6 +23,15 @@ public enum InstanceError: Error, Sendable, Equatable, LocalizedError {
     /// The instance cannot be deleted or modified destructively while running.
     case instanceCurrentlyRunning(UUID)
 
+    /// The archive file could not be read or does not match the Blocksmith archive format.
+    case invalidArchive(path: String, reason: String)
+
+    /// The archive contains an unsafe path (traversal, absolute path, backslash, or symlink).
+    case unsafeArchiveEntry(path: String)
+
+    /// Creating or extracting the instance archive failed.
+    case archiveOperationFailed(path: String, reason: String)
+
     public var errorDescription: String? {
         switch self {
         case .notFound(let id):
@@ -38,7 +47,13 @@ public enum InstanceError: Error, Sendable, Equatable, LocalizedError {
         case .invalidRelativeGameDirectory(let path):
             "Invalid relative game directory \"\(path)\". Must be a safe relative path inside the instance folder."
         case .instanceCurrentlyRunning(let id):
-            "Instance \(id.uuidString) is currently running. Stop Minecraft before deleting it."
+            "Instance \(id.uuidString) is currently running. Stop Minecraft before modifying or deleting it."
+        case .invalidArchive(let path, let reason):
+            "Invalid instance archive at \"\(path)\": \(reason)"
+        case .unsafeArchiveEntry(let path):
+            "Blocked unsafe archive entry \"\(path)\" due to path traversal or symlink security check."
+        case .archiveOperationFailed(let path, let reason):
+            "Archive operation failed at \"\(path)\": \(reason)"
         }
     }
 }

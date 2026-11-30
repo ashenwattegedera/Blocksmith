@@ -14,10 +14,17 @@ public struct SubprocessOutput: Sendable, Equatable {
     }
 }
 
-/// Abstracts synchronous-style helper subprocess execution (such as `java_home`, `java -version`, and `lipo`)
-/// so runtime detection stays deterministically testable offline.
+/// Abstracts synchronous-style helper subprocess execution (such as `java_home`, `java -version`, `lipo`, `zip`, `unzip`)
+/// so runtime detection and archive operations stay deterministically testable offline.
 public protocol SubprocessRunning: Sendable {
     func run(executableURL: URL, arguments: [String]) async throws -> SubprocessOutput
+    func run(executableURL: URL, arguments: [String], workingDirectoryURL: URL?) async throws -> SubprocessOutput
+}
+
+public extension SubprocessRunning {
+    func run(executableURL: URL, arguments: [String], workingDirectoryURL: URL?) async throws -> SubprocessOutput {
+        try await run(executableURL: executableURL, arguments: arguments)
+    }
 }
 
 /// `Foundation.Process`-backed implementation invoking binaries directly with argument arrays (never `/bin/sh`).
@@ -25,11 +32,22 @@ public struct FoundationSubprocessRunner: SubprocessRunning {
     public init() {}
 
     public func run(executableURL: URL, arguments: [String]) async throws -> SubprocessOutput {
+        try await run(executableURL: executableURL, arguments: arguments, workingDirectoryURL: nil)
+    }
+
+    public func run(
+        executableURL: URL,
+        arguments: [String],
+        workingDirectoryURL: URL?
+    ) async throws -> SubprocessOutput {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let process = Process()
                 process.executableURL = executableURL
                 process.arguments = arguments
+                if let workingDirectoryURL {
+                    process.currentDirectoryURL = workingDirectoryURL
+                }
 
                 let stdoutPipe = Pipe()
                 let stderrPipe = Pipe()

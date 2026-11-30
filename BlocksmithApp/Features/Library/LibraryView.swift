@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import BlocksmithDomain
 
 /// Main Library screen displaying persisted Minecraft instances.
@@ -15,48 +16,80 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        Group {
-            if viewModel.isLoading && viewModel.instances.isEmpty {
-                ProgressView("Loading instances…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if displayedInstances.isEmpty {
-                emptyStateView
-            } else {
-                switch viewModel.layoutMode {
-                case .grid:
-                    InstanceGrid(
-                        instances: displayedInstances,
-                        selectedInstanceID: $viewModel.selectedInstanceID,
-                        onPlay: { instance in
-                            if let onPlay {
-                                onPlay(instance)
-                            } else {
-                                viewModel.requestLaunch(instance)
-                            }
-                        },
-                        onInstall: onInstall,
-                        onEdit: { viewModel.instanceBeingEdited = $0 },
-                        onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
-                        onRequestDelete: { viewModel.instancePendingDeletion = $0 }
-                    )
-                case .list:
-                    InstanceList(
-                        instances: displayedInstances,
-                        selectedInstanceID: $viewModel.selectedInstanceID,
-                        onPlay: { instance in
-                            if let onPlay {
-                                onPlay(instance)
-                            } else {
-                                viewModel.requestLaunch(instance)
-                            }
-                        },
-                        onInstall: onInstall,
-                        onEdit: { viewModel.instanceBeingEdited = $0 },
-                        onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
-                        onRequestDelete: { viewModel.instancePendingDeletion = $0 }
-                    )
+        VStack(spacing: 0) {
+            if let statusMessage = viewModel.statusMessage {
+                HStack(spacing: BlocksmithSpacing.sm) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    Text(statusMessage)
+                        .font(.subheadline)
+                    Spacer()
+                    Button("Dismiss") {
+                        viewModel.statusMessage = nil
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                }
+                .padding(.horizontal, BlocksmithSpacing.lg)
+                .padding(.vertical, BlocksmithSpacing.sm)
+                .background(.quaternary.opacity(0.4))
+                Divider()
+            }
+
+            Group {
+                if viewModel.isLoading && viewModel.instances.isEmpty {
+                    ProgressView("Loading instances…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if displayedInstances.isEmpty {
+                    emptyStateView
+                } else {
+                    switch viewModel.layoutMode {
+                    case .grid:
+                        InstanceGrid(
+                            instances: displayedInstances,
+                            selectedInstanceID: $viewModel.selectedInstanceID,
+                            runningInstanceIDs: viewModel.runningInstanceIDs,
+                            onPlay: { instance in
+                                if let onPlay {
+                                    onPlay(instance)
+                                } else {
+                                    viewModel.requestLaunch(instance)
+                                }
+                            },
+                            onInstall: onInstall,
+                            onEdit: { viewModel.instanceBeingEdited = $0 },
+                            onClone: { instance in
+                                Task { _ = await viewModel.cloneInstance(instance) }
+                            },
+                            onExport: { viewModel.instancePendingExport = $0 },
+                            onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
+                            onRequestDelete: { viewModel.instancePendingDeletion = $0 }
+                        )
+                    case .list:
+                        InstanceList(
+                            instances: displayedInstances,
+                            selectedInstanceID: $viewModel.selectedInstanceID,
+                            runningInstanceIDs: viewModel.runningInstanceIDs,
+                            onPlay: { instance in
+                                if let onPlay {
+                                    onPlay(instance)
+                                } else {
+                                    viewModel.requestLaunch(instance)
+                                }
+                            },
+                            onInstall: onInstall,
+                            onEdit: { viewModel.instanceBeingEdited = $0 },
+                            onClone: { instance in
+                                Task { _ = await viewModel.cloneInstance(instance) }
+                            },
+                            onExport: { viewModel.instancePendingExport = $0 },
+                            onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
+                            onRequestDelete: { viewModel.instancePendingDeletion = $0 }
+                        )
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle(section.title)
         .searchable(text: $viewModel.searchText, prompt: "Filter instances")
@@ -113,6 +146,13 @@ struct LibraryView: View {
                 .help("Reload instances from storage")
 
                 Button {
+                    viewModel.isPresentingImportPicker = true
+                } label: {
+                    Label("Import", systemImage: "square.and.arrow.down")
+                }
+                .help("Import a .blocksmith.zip instance archive")
+
+                Button {
                     viewModel.isPresentingNewInstanceSheet = true
                 } label: {
                     Label("New Instance", systemImage: "plus")
@@ -125,8 +165,64 @@ struct LibraryView: View {
             await viewModel.loadInstances()
         }
         .sheet(isPresented: $viewModel.isPresentingNewInstanceSheet) {
-            NewInstanceSheet { name, version, loader in
-                await viewModel.createInstance(name: name, gameVersion: version, loader: loader)
+            NewInstanceSheet(
+                availableVersions: viewModel.availableVersions,
+                isLoadingVersions: viewModel.isLoadingVersions,
+                defaultMinimumMemoryMB: viewModel.defaultMinimumMemoryMB,
+                defaultMaximumMemoryMB: viewModel.defaultMaximumMemoryMB,
+                onRefreshVersions: {
+                    await viewModel.loadAvailableVersions(forceRefresh: true)
+                },
+                onCreate: { request in
+                    await viewModel.createInstance(request)
+                }
+            )
+        }
+        .fileImporter(
+            isPresented: $viewModel.isPresentingImportPicker,
+            allowedContentTypes: [.zip],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                Task {
+                    let accessed = url.startAccessingSecurityScopedResource()
+                    defer {
+                        if accessed { url.stopAccessingSecurityScopedResource() }
+                    }
+                    _ = await viewModel.importInstance(from: url)
+                }
+            case .failure(let error):
+                viewModel.errorMessage = error.localizedDescription
+            }
+        }
+        .fileImporter(
+            isPresented: Binding(
+                get: { viewModel.instancePendingExport != nil },
+                set: { if !$0 { viewModel.instancePendingExport = nil } }
+            ),
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
+        ) { result in
+            guard let instance = viewModel.instancePendingExport else { return }
+            viewModel.instancePendingExport = nil
+            switch result {
+            case .success(let urls):
+                guard let folderURL = urls.first else { return }
+                let destinationURL = folderURL.appendingPathComponent(
+                    viewModel.suggestedExportFileName(for: instance),
+                    isDirectory: false
+                )
+                Task {
+                    let accessed = folderURL.startAccessingSecurityScopedResource()
+                    defer {
+                        if accessed { folderURL.stopAccessingSecurityScopedResource() }
+                    }
+                    _ = await viewModel.exportInstance(instance, to: destinationURL)
+                }
+            case .failure(let error):
+                viewModel.errorMessage = error.localizedDescription
             }
         }
         .sheet(item: $viewModel.instanceBeingEdited) { instance in
