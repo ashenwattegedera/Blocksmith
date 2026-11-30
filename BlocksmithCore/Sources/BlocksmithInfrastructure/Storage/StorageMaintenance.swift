@@ -1,8 +1,9 @@
 import Foundation
 import BlocksmithDomain
 
-/// Manages artifact paths, temporary installation staging directories, and startup orphan cleanup.
-public actor StorageMaintenance: StagingManaging, ArtifactPathResolving {
+/// Manages artifact paths, temporary installation staging directories, startup orphan cleanup,
+/// and launch directory preparation.
+public actor StorageMaintenance: StagingManaging, ArtifactPathResolving, LaunchFilesystemPreparing {
     private let paths: StoragePaths
     private let logger: AppLogging
     private let fileStore = AtomicJSONFileStore()
@@ -112,5 +113,44 @@ public actor StorageMaintenance: StagingManaging, ArtifactPathResolving {
             partial.appendingPathComponent(segment, isDirectory: true)
         }
         return parent.appendingPathComponent(lastSegment, isDirectory: false)
+    }
+
+    // MARK: - LaunchFilesystemPreparing
+
+    nonisolated public var assetsRootURL: URL {
+        paths.assetsDirectory
+    }
+
+    nonisolated public var librariesRootURL: URL {
+        paths.librariesDirectory
+    }
+
+    nonisolated public func nativesDirectoryURL(for instanceID: UUID, versionID: String) -> URL {
+        paths.instanceDirectory(for: instanceID)
+            .appendingPathComponent("natives", isDirectory: true)
+            .appendingPathComponent(versionID, isDirectory: true)
+    }
+
+    nonisolated public func instanceLogsDirectoryURL(for instanceID: UUID) -> URL {
+        paths.instanceLogsDirectory(for: instanceID)
+    }
+
+    nonisolated public func fileExists(at url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
+    }
+
+    public func prepareLaunchDirectories(
+        gameDirectoryURL: URL,
+        nativesDirectoryURL: URL,
+        logsDirectoryURL: URL
+    ) async throws {
+        let fileManager = FileManager.default
+        for directory in [gameDirectoryURL, nativesDirectoryURL, logsDirectoryURL] {
+            do {
+                try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            } catch {
+                throw StorageError.ioFailure(path: directory.path, reason: error.localizedDescription)
+            }
+        }
     }
 }
