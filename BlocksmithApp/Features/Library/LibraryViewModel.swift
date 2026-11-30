@@ -47,6 +47,7 @@ enum LibrarySortOrder: String, CaseIterable, Sendable, Identifiable {
 @Observable
 final class LibraryViewModel {
     private(set) var instances: [MinecraftInstance] = []
+    private(set) var runningInstanceIDs: Set<UUID> = []
     private(set) var isLoading = false
     var layoutMode: LibraryLayoutMode = .grid
     var sortOrder: LibrarySortOrder = .recent
@@ -59,9 +60,14 @@ final class LibraryViewModel {
     var isPresentingNewInstanceSheet = false
 
     private let instanceCoordinator: InstanceCoordinating
+    private let launchCoordinator: LaunchCoordinating?
 
-    init(instanceCoordinator: InstanceCoordinating) {
+    init(
+        instanceCoordinator: InstanceCoordinating,
+        launchCoordinator: LaunchCoordinating? = nil
+    ) {
         self.instanceCoordinator = instanceCoordinator
+        self.launchCoordinator = launchCoordinator
     }
 
     var selectedInstance: MinecraftInstance? {
@@ -181,14 +187,42 @@ final class LibraryViewModel {
         InstanceEditorViewModel(
             instance: instance,
             instanceCoordinator: instanceCoordinator,
+            launchCoordinator: launchCoordinator,
             onSaved: { [weak self] in
                 await self?.loadInstances()
             }
         )
     }
 
+    func refreshRunningInstances() async {
+        guard let launchCoordinator else {
+            runningInstanceIDs = []
+            return
+        }
+        let running = await launchCoordinator.runningInstances()
+        runningInstanceIDs = Set(running.map(\.instanceID))
+    }
+
+    func launchInstance(_ instance: MinecraftInstance) async -> AsyncStream<ProcessEvent>? {
+        guard let launchCoordinator else {
+            requestLaunch(instance)
+            return nil
+        }
+
+        do {
+            let stream = try await launchCoordinator.launch(instanceID: instance.id)
+            runningInstanceIDs.insert(instance.id)
+            instances = try await instanceCoordinator.listInstances()
+            errorMessage = nil
+            return stream
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
     func requestLaunch(_ instance: MinecraftInstance) {
-        launchNoticeMessage = "Launching \"\(instance.name)\" requires system Java detection and process execution, which arrive in Milestone 5."
+        launchNoticeMessage = "Launching \"\(instance.name)\" requires a configured launch coordinator."
     }
 
     private func sortInstances(_ list: [MinecraftInstance]) -> [MinecraftInstance] {

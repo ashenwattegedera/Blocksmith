@@ -14,13 +14,21 @@ final class SettingsViewModel {
     let storageRootURL: URL
     private(set) var isLoading = false
     private(set) var isSaving = false
+    private(set) var discoveredJavaRuntimes: [JavaRuntime] = []
+    private(set) var isDetectingJava = false
+    private(set) var javaDetectionNote: String?
     var statusMessage: String?
     var errorMessage: String?
 
     private let settingsCoordinator: SettingsCoordinating
+    private let launchCoordinator: LaunchCoordinating?
 
-    init(settingsCoordinator: SettingsCoordinating) {
+    init(
+        settingsCoordinator: SettingsCoordinating,
+        launchCoordinator: LaunchCoordinating? = nil
+    ) {
         self.settingsCoordinator = settingsCoordinator
+        self.launchCoordinator = launchCoordinator
         self.storageRootURL = settingsCoordinator.storageRootURL
     }
 
@@ -88,6 +96,24 @@ final class SettingsViewModel {
         settings.defaultMinimumMemoryMB = minimumMB
         settings.defaultMaximumMemoryMB = maximumMB
         statusMessage = nil
+    }
+
+    func detectJavaRuntimes() async {
+        guard let launchCoordinator else {
+            javaDetectionNote = "Java detection is unavailable."
+            return
+        }
+        isDetectingJava = true
+        defer { isDetectingJava = false }
+        do {
+            let runtimes = try await launchCoordinator.discoverJavaRuntimes()
+            discoveredJavaRuntimes = runtimes
+            javaDetectionNote = runtimes.isEmpty
+                ? "No registered system JDKs found via `/usr/libexec/java_home -V`."
+                : "Found \(runtimes.count) installed Java runtime(s)."
+        } catch {
+            javaDetectionNote = error.localizedDescription
+        }
     }
 
     private static func trimmedOrNil(_ value: String) -> String? {

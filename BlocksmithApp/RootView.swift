@@ -8,10 +8,12 @@ struct RootView: View {
     @State private var downloadsViewModel: DownloadsViewModel
     @State private var consoleViewModel: ConsoleViewModel
     private let installationCoordinator: InstallationCoordinating
+    private let settingsCoordinator: SettingsCoordinating
 
     init(dependencies: AppDependencies, appState: AppState) {
         self.appState = appState
         self.installationCoordinator = dependencies.installationCoordinator
+        self.settingsCoordinator = dependencies.settingsCoordinator
         _libraryViewModel = State(initialValue: dependencies.makeLibraryViewModel())
         _downloadsViewModel = State(initialValue: dependencies.makeDownloadsViewModel())
         _consoleViewModel = State(initialValue: dependencies.makeConsoleViewModel())
@@ -51,6 +53,20 @@ struct RootView: View {
             LibraryView(
                 section: section,
                 viewModel: libraryViewModel,
+                onPlay: { instance in
+                    Task {
+                        guard let stream = await libraryViewModel.launchInstance(instance) else {
+                            return
+                        }
+                        consoleViewModel.attach(to: stream, instance: instance) {
+                            await libraryViewModel.refreshRunningInstances()
+                        }
+                        if let settings = try? await settingsCoordinator.loadSettings(),
+                           settings.showConsoleOnLaunch {
+                            appState.selectedSection = .console
+                        }
+                    }
+                },
                 onInstall: { instance in
                     downloadsViewModel.startInstallation(for: instance)
                     appState.selectedSection = .downloads

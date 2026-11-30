@@ -55,18 +55,24 @@ final class InstanceEditorViewModel {
     var iconName: String?
 
     private(set) var isSaving = false
+    private(set) var discoveredJavaRuntimes: [JavaRuntime] = []
+    private(set) var isDetectingJava = false
+    private(set) var javaDetectionNote: String?
     var errorMessage: String?
 
     private let instanceCoordinator: InstanceCoordinating
+    private let launchCoordinator: LaunchCoordinating?
     private let onSaved: @MainActor () async -> Void
 
     init(
         instance: MinecraftInstance,
         instanceCoordinator: InstanceCoordinating,
+        launchCoordinator: LaunchCoordinating? = nil,
         onSaved: @escaping @MainActor () async -> Void = {}
     ) {
         self.originalInstance = instance
         self.instanceCoordinator = instanceCoordinator
+        self.launchCoordinator = launchCoordinator
         self.resolvedGameDirectoryURL = instanceCoordinator.gameDirectoryURL(for: instance)
         self.onSaved = onSaved
 
@@ -156,6 +162,24 @@ final class InstanceEditorViewModel {
         } catch {
             errorMessage = error.localizedDescription
             return false
+        }
+    }
+
+    func detectJavaRuntimes() async {
+        guard let launchCoordinator else {
+            javaDetectionNote = "Java detection is unavailable."
+            return
+        }
+        isDetectingJava = true
+        defer { isDetectingJava = false }
+        do {
+            let runtimes = try await launchCoordinator.discoverJavaRuntimes()
+            discoveredJavaRuntimes = runtimes
+            javaDetectionNote = runtimes.isEmpty
+                ? "No registered system JDKs found via `/usr/libexec/java_home -V`."
+                : "Found \(runtimes.count) installed Java runtime(s)."
+        } catch {
+            javaDetectionNote = error.localizedDescription
         }
     }
 
