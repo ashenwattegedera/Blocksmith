@@ -36,6 +36,10 @@
 		B3000020000000000000000C /* ArgumentsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000C /* ArgumentsSettingsView.swift */; };
 		B3000020000000000000000D /* DirectorySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000D /* DirectorySettingsView.swift */; };
 		B3000020000000000000000E /* InstanceEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000E /* InstanceEditorView.swift */; };
+		B3000020000000000000000F /* DownloadItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000000F /* DownloadItem.swift */; };
+		B30000200000000000000010 /* DownloadsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000010 /* DownloadsViewModel.swift */; };
+		B30000200000000000000011 /* DownloadProgressRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000011 /* DownloadProgressRow.swift */; };
+		B30000200000000000000012 /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000012 /* DownloadsView.swift */; };
 		B20000070000000000000001 /* BlocksmithDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000001 /* BlocksmithDomain */; };
 		B20000070000000000000002 /* BlocksmithApplication in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000002 /* BlocksmithApplication */; };
 		B20000200000000000000001 /* LibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000100000000000000001 /* LibraryViewModelTests.swift */; };
@@ -80,6 +84,10 @@
 		B3000010000000000000000C /* ArgumentsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArgumentsSettingsView.swift; sourceTree = "<group>"; };
 		B3000010000000000000000D /* DirectorySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectorySettingsView.swift; sourceTree = "<group>"; };
 		B3000010000000000000000E /* InstanceEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceEditorView.swift; sourceTree = "<group>"; };
+		B3000010000000000000000F /* DownloadItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadItem.swift; sourceTree = "<group>"; };
+		B30000100000000000000010 /* DownloadsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsViewModel.swift; sourceTree = "<group>"; };
+		B30000100000000000000011 /* DownloadProgressRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadProgressRow.swift; sourceTree = "<group>"; };
+		B30000100000000000000012 /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsView.swift; sourceTree = "<group>"; };
 		B20000080000000000000001 /* BlocksmithAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlocksmithAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000100000000000000001 /* LibraryViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViewModelTests.swift; sourceTree = "<group>"; };
 		B20000100000000000000002 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
@@ -145,6 +153,7 @@
 			children = (
 				B10000040000000000000005 /* Library */,
 				B30000040000000000000002 /* InstanceEditor */,
+				B30000040000000000000003 /* Downloads */,
 				B10000040000000000000006 /* Settings */,
 				B10000040000000000000007 /* Common */,
 			);
@@ -205,6 +214,17 @@
 				B3000010000000000000000E /* InstanceEditorView.swift */,
 			);
 			path = InstanceEditor;
+			sourceTree = "<group>";
+		};
+		B30000040000000000000003 /* Downloads */ = {
+			isa = PBXGroup;
+			children = (
+				B3000010000000000000000F /* DownloadItem.swift */,
+				B30000100000000000000010 /* DownloadsViewModel.swift */,
+				B30000100000000000000011 /* DownloadProgressRow.swift */,
+				B30000100000000000000012 /* DownloadsView.swift */,
+			);
+			path = Downloads;
 			sourceTree = "<group>";
 		};
 		B20000040000000000000001 /* BlocksmithAppTests */ = {
@@ -352,6 +372,10 @@
 				B3000020000000000000000C /* ArgumentsSettingsView.swift in Sources */,
 				B3000020000000000000000D /* DirectorySettingsView.swift in Sources */,
 				B3000020000000000000000E /* InstanceEditorView.swift in Sources */,
+				B3000020000000000000000F /* DownloadItem.swift in Sources */,
+				B30000200000000000000010 /* DownloadsViewModel.swift in Sources */,
+				B30000200000000000000011 /* DownloadProgressRow.swift in Sources */,
+				B30000200000000000000012 /* DownloadsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

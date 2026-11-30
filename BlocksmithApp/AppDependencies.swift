@@ -47,4 +47,8 @@ final class AppDependencies {
     func makeSettingsViewModel() -> SettingsViewModel {
         SettingsViewModel(settingsCoordinator: settingsCoordinator)
     }
+
+    func makeDownloadsViewModel() -> DownloadsViewModel {
+        DownloadsViewModel()
+    }
 }
