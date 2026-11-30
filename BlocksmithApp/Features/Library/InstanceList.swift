@@ -5,9 +5,12 @@ import BlocksmithDomain
 struct InstanceList: View {
     let instances: [MinecraftInstance]
     @Binding var selectedInstanceID: UUID?
+    var runningInstanceIDs: Set<UUID> = []
     let onPlay: (MinecraftInstance) -> Void
     var onInstall: (MinecraftInstance) -> Void = { _ in }
     let onEdit: (MinecraftInstance) -> Void
+    var onClone: (MinecraftInstance) -> Void = { _ in }
+    var onExport: (MinecraftInstance) -> Void = { _ in }
     let onOpenFolder: (MinecraftInstance) -> Void
     let onRequestDelete: (MinecraftInstance) -> Void
 
@@ -34,6 +37,10 @@ struct InstanceList: View {
                             }
 
                             Spacer()
+
+                            if runningInstanceIDs.contains(instance.id) {
+                                StatusBadge(text: "Running", tint: .green)
+                            }
 
                             StatusBadge(
                                 text: loaderBadgeText(for: instance),
@@ -71,6 +78,8 @@ struct InstanceList: View {
                         onPlay: { onPlay(instance) },
                         onInstall: { onInstall(instance) },
                         onEdit: { onEdit(instance) },
+                        onClone: { onClone(instance) },
+                        onExport: { onExport(instance) },
                         onOpenFolder: { onOpenFolder(instance) },
                         onRequestDelete: { onRequestDelete(instance) }
                     )

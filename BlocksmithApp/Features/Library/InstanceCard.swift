@@ -5,9 +5,12 @@ import BlocksmithDomain
 struct InstanceCard: View {
     let instance: MinecraftInstance
     var isSelected: Bool = false
+    var isRunning: Bool = false
     let onPlay: () -> Void
     var onInstall: () -> Void = {}
     let onEdit: () -> Void
+    var onClone: () -> Void = {}
+    var onExport: () -> Void = {}
     let onOpenFolder: () -> Void
     let onRequestDelete: () -> Void
 
@@ -22,6 +25,10 @@ struct InstanceCard: View {
                         .background(.quaternary, in: RoundedRectangle(cornerRadius: BlocksmithRadius.md))
 
                     Spacer()
+
+                    if isRunning {
+                        StatusBadge(text: "Running", tint: .green)
+                    }
 
                     StatusBadge(
                         text: loaderBadgeText,
@@ -58,6 +65,8 @@ struct InstanceCard: View {
             onPlay: onPlay,
             onInstall: onInstall,
             onEdit: onEdit,
+            onClone: onClone,
+            onExport: onExport,
             onOpenFolder: onOpenFolder,
             onRequestDelete: onRequestDelete
         )
