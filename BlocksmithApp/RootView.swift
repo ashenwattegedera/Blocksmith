@@ -7,6 +7,7 @@ struct RootView: View {
     @State private var libraryViewModel: LibraryViewModel
     @State private var downloadsViewModel: DownloadsViewModel
     @State private var consoleViewModel: ConsoleViewModel
+    @State private var accountsViewModel: AccountsViewModel
     private let installationCoordinator: InstallationCoordinating
     private let settingsCoordinator: SettingsCoordinating
 
@@ -17,6 +18,7 @@ struct RootView: View {
         _libraryViewModel = State(initialValue: dependencies.makeLibraryViewModel())
         _downloadsViewModel = State(initialValue: dependencies.makeDownloadsViewModel())
         _consoleViewModel = State(initialValue: dependencies.makeConsoleViewModel())
+        _accountsViewModel = State(initialValue: dependencies.makeAccountsViewModel())
     }
 
     var body: some View {
@@ -77,11 +79,7 @@ struct RootView: View {
         case .console:
             ConsoleView(viewModel: consoleViewModel)
         case .accounts:
-            FeaturePlaceholderView(
-                title: "Accounts",
-                systemImage: "person.crop.circle",
-                description: "Microsoft OAuth + PKCE sign-in and Keychain-backed account switching arrive in Milestone 7."
-            )
+            AccountsView(viewModel: accountsViewModel)
         case .mods:
             FeaturePlaceholderView(
                 title: "Mods",

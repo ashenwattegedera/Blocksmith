@@ -44,6 +44,8 @@
 		B30000200000000000000014 /* ConsoleViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000014 /* ConsoleViewModel.swift */; };
 		B30000200000000000000015 /* LogEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000015 /* LogEntryView.swift */; };
 		B30000200000000000000016 /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000016 /* ConsoleView.swift */; };
+		B30000200000000000000017 /* AccountsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000017 /* AccountsViewModel.swift */; };
+		B30000200000000000000018 /* AccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000018 /* AccountsView.swift */; };
 		B20000070000000000000001 /* BlocksmithDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000001 /* BlocksmithDomain */; };
 		B20000070000000000000002 /* BlocksmithApplication in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000002 /* BlocksmithApplication */; };
 		B20000200000000000000001 /* LibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000100000000000000001 /* LibraryViewModelTests.swift */; };
@@ -100,6 +102,8 @@
 		B30000100000000000000014 /* ConsoleViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleViewModel.swift; sourceTree = "<group>"; };
 		B30000100000000000000015 /* LogEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogEntryView.swift; sourceTree = "<group>"; };
 		B30000100000000000000016 /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
+		B30000100000000000000017 /* AccountsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsViewModel.swift; sourceTree = "<group>"; };
+		B30000100000000000000018 /* AccountsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsView.swift; sourceTree = "<group>"; };
 		B20000080000000000000001 /* BlocksmithAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlocksmithAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000100000000000000001 /* LibraryViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViewModelTests.swift; sourceTree = "<group>"; };
 		B20000100000000000000002 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
@@ -171,6 +175,7 @@
 				B30000040000000000000002 /* InstanceEditor */,
 				B30000040000000000000003 /* Downloads */,
 				B30000040000000000000004 /* Console */,
+				B30000040000000000000005 /* Accounts */,
 				B10000040000000000000006 /* Settings */,
 				B10000040000000000000007 /* Common */,
 			);
@@ -253,6 +258,15 @@
 				B30000100000000000000016 /* ConsoleView.swift */,
 			);
 			path = Console;
+			sourceTree = "<group>";
+		};
+		B30000040000000000000005 /* Accounts */ = {
+			isa = PBXGroup;
+			children = (
+				B30000100000000000000017 /* AccountsViewModel.swift */,
+				B30000100000000000000018 /* AccountsView.swift */,
+			);
+			path = Accounts;
 			sourceTree = "<group>";
 		};
 		B20000040000000000000001 /* BlocksmithAppTests */ = {
@@ -412,6 +426,8 @@
 				B30000200000000000000014 /* ConsoleViewModel.swift in Sources */,
 				B30000200000000000000015 /* LogEntryView.swift in Sources */,
 				B30000200000000000000016 /* ConsoleView.swift in Sources */,
+				B30000200000000000000017 /* AccountsViewModel.swift in Sources */,
+				B30000200000000000000018 /* AccountsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
