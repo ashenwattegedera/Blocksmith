@@ -41,6 +41,15 @@ public actor StorageMaintenance: StagingManaging, ArtifactPathResolving, LaunchF
             .appendingPathComponent("resolved_version.json", isDirectory: false)
     }
 
+    nonisolated public func instanceLoaderProfileURL(instanceID: UUID) -> URL {
+        paths.instanceMetadataDirectory(for: instanceID)
+            .appendingPathComponent("loader_profile.json", isDirectory: false)
+    }
+
+    nonisolated public func librariesDirectoryURL() -> URL {
+        paths.librariesDirectory
+    }
+
     public func createStagingDirectory(operationID: UUID) async throws -> URL {
         let directory = paths.stagingDirectory.appendingPathComponent(operationID.uuidString, isDirectory: true)
         do {
@@ -113,6 +122,30 @@ public actor StorageMaintenance: StagingManaging, ArtifactPathResolving, LaunchF
         }
     }
 
+    public func commitLoaderProfile(
+        _ profile: MinecraftVersionMetadata,
+        for instanceID: UUID,
+        operationID: UUID
+    ) async throws {
+        let stagingDir = try await createStagingDirectory(operationID: operationID)
+        let stagedFile = stagingDir.appendingPathComponent("loader_profile.json", isDirectory: false)
+        try fileStore.write(profile, to: stagedFile)
+
+        let destinationURL = instanceLoaderProfileURL(instanceID: instanceID)
+        let destinationDir = destinationURL.deletingLastPathComponent()
+        let fileManager = FileManager.default
+        do {
+            try fileManager.createDirectory(at: destinationDir, withIntermediateDirectories: true)
+            if fileManager.fileExists(atPath: destinationURL.path) {
+                _ = try fileManager.replaceItemAt(destinationURL, withItemAt: stagedFile)
+            } else {
+                try fileManager.moveItem(at: stagedFile, to: destinationURL)
+            }
+        } catch {
+            throw StorageError.ioFailure(path: destinationURL.path, reason: error.localizedDescription)
+        }
+    }
+
     private nonisolated func appendRelativePath(_ relativePath: String, to baseURL: URL) -> URL {
         let segments = relativePath.split(separator: "/").map(String.init)
         guard let lastSegment = segments.last else {
@@ -146,6 +179,24 @@ public actor StorageMaintenance: StagingManaging, ArtifactPathResolving, LaunchF
 
     nonisolated public func fileExists(at url: URL) -> Bool {
         FileManager.default.fileExists(atPath: url.path)
+    }
+
+    public func loadLoaderProfile(for instanceID: UUID) async throws -> MinecraftVersionMetadata? {
+        let profileURL = instanceLoaderProfileURL(instanceID: instanceID)
+        guard FileManager.default.fileExists(atPath: profileURL.path) else {
+            return nil
+        }
+        let data: Data
+        do {
+            data = try Data(contentsOf: profileURL)
+        } catch {
+            throw StorageError.ioFailure(path: profileURL.path, reason: error.localizedDescription)
+        }
+        do {
+            return try MojangJSONDecoder.makeDecoder().decode(MinecraftVersionMetadata.self, from: data)
+        } catch {
+            throw StorageError.corruptJSON(path: profileURL.path, reason: error.localizedDescription)
+        }
     }
 
     public func prepareLaunchDirectories(
