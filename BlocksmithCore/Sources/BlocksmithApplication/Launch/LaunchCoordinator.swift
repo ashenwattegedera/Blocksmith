@@ -70,6 +70,11 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
             logsDirectoryURL: logsDirectoryURL
         )
 
+        let nativeExtractions = try collectNativeExtractions(for: resolvedVersion)
+        if !nativeExtractions.isEmpty {
+            try await launchFilesystem.extractNativeLibraries(nativeExtractions, into: nativesDirectoryURL)
+        }
+
         let classpathEntries = try assembleClasspath(for: resolvedVersion)
         let context = LaunchContext(
             instance: instance,
@@ -129,10 +134,31 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
         try await javaResolver.inspectRuntime(at: executableURL)
     }
 
+    private func collectNativeExtractions(
+        for resolvedVersion: ResolvedMinecraftVersion
+    ) throws -> [NativeLibraryExtractionItem] {
+        var items: [NativeLibraryExtractionItem] = []
+        for library in resolvedVersion.libraries where library.requiresExtraction {
+            let libraryURL = artifactPaths.libraryURL(relativePath: library.relativePath)
+            guard launchFilesystem.fileExists(at: libraryURL) else {
+                throw LaunchError.missingLibrary(path: libraryURL.path)
+            }
+            items.append(
+                NativeLibraryExtractionItem(
+                    archiveURL: libraryURL,
+                    excludes: library.extractExcludes
+                )
+            )
+        }
+        return items
+    }
+
     private func assembleClasspath(for resolvedVersion: ResolvedMinecraftVersion) throws -> [URL] {
         var entries: [URL] = []
 
-        for library in resolvedVersion.libraries where !library.isNative {
+        // Modern LWJGL native JARs (`requiresExtraction == false`) must remain on `-cp`
+        // so LWJGL SharedLibraryLoader can locate `.dylib` resources inside them.
+        for library in resolvedVersion.libraries where !library.requiresExtraction {
             let libraryURL = artifactPaths.libraryURL(relativePath: library.relativePath)
             guard launchFilesystem.fileExists(at: libraryURL) else {
                 throw LaunchError.missingLibrary(path: libraryURL.path)

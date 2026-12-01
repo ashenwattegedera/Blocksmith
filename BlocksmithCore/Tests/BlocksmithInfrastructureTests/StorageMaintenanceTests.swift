@@ -82,4 +82,41 @@ final class StorageMaintenanceTests: XCTestCase {
         XCTAssertEqual(decoded.requiredJavaMajorVersion, 21)
         XCTAssertEqual(decoded.libraryRelativePaths, ["com/example/lib/1.0/lib-1.0.jar"])
     }
+
+    func testExtractNativeLibrariesUnpacksDylibAndSkipsExcludes() async throws {
+        try FileManager.default.createDirectory(at: tempRootURL, withIntermediateDirectories: true)
+        let archiveURL = tempRootURL.appendingPathComponent("natives-osx.jar")
+        let runner = FoundationSubprocessRunner()
+        let zipResult = try await runner.run(
+            executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+            arguments: [
+                "-c",
+                """
+                import zipfile
+                zf = zipfile.ZipFile(r'\(archiveURL.path)', 'w')
+                zf.writestr('liblwjgl.dylib', 'dylib-bytes')
+                zf.writestr('META-INF/MANIFEST.MF', 'Manifest-Version: 1.0')
+                zf.close()
+                """,
+            ],
+            workingDirectoryURL: nil
+        )
+        XCTAssertEqual(zipResult.exitCode, 0)
+
+        let nativesDir = maintenance.nativesDirectoryURL(for: UUID(), versionID: "1.12.2")
+        try await maintenance.extractNativeLibraries(
+            [NativeLibraryExtractionItem(archiveURL: archiveURL, excludes: ["META-INF/"])],
+            into: nativesDir
+        )
+
+        XCTAssertEqual(
+            try Data(contentsOf: nativesDir.appendingPathComponent("liblwjgl.dylib")),
+            Data("dylib-bytes".utf8)
+        )
+        XCTAssertFalse(
+            FileManager.default.fileExists(
+                atPath: nativesDir.appendingPathComponent("META-INF/MANIFEST.MF").path
+            )
+        )
+    }
 }
