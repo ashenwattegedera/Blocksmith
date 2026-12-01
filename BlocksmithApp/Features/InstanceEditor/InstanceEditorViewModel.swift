@@ -58,21 +58,27 @@ final class InstanceEditorViewModel {
     private(set) var discoveredJavaRuntimes: [JavaRuntime] = []
     private(set) var isDetectingJava = false
     private(set) var javaDetectionNote: String?
+    private(set) var availableLoaderVersions: [LoaderVersion] = []
+    private(set) var isLoadingLoaderVersions = false
+    private(set) var loaderVersionNote: String?
     var errorMessage: String?
 
     private let instanceCoordinator: InstanceCoordinating
     private let launchCoordinator: LaunchCoordinating?
+    private let modLoaderCoordinator: ModLoaderCoordinating?
     private let onSaved: @MainActor () async -> Void
 
     init(
         instance: MinecraftInstance,
         instanceCoordinator: InstanceCoordinating,
         launchCoordinator: LaunchCoordinating? = nil,
+        modLoaderCoordinator: ModLoaderCoordinating? = nil,
         onSaved: @escaping @MainActor () async -> Void = {}
     ) {
         self.originalInstance = instance
         self.instanceCoordinator = instanceCoordinator
         self.launchCoordinator = launchCoordinator
+        self.modLoaderCoordinator = modLoaderCoordinator
         self.resolvedGameDirectoryURL = instanceCoordinator.gameDirectoryURL(for: instance)
         self.onSaved = onSaved
 
@@ -99,6 +105,12 @@ final class InstanceEditorViewModel {
 
     var hasUnsavedChanges: Bool {
         buildUpdatedInstance() != originalInstance
+    }
+
+    var hasLoaderOrVersionChanges: Bool {
+        let updated = buildUpdatedInstance()
+        return updated.gameVersion != originalInstance.gameVersion
+            || updated.loader != originalInstance.loader
     }
 
     func buildUpdatedInstance() -> MinecraftInstance {
@@ -180,6 +192,45 @@ final class InstanceEditorViewModel {
                 : "Found \(runtimes.count) installed Java runtime(s)."
         } catch {
             javaDetectionNote = error.localizedDescription
+        }
+    }
+
+    func loadAvailableLoaderVersions(forceRefresh: Bool = false) async {
+        guard loaderType.isModded else {
+            availableLoaderVersions = []
+            loaderVersionNote = nil
+            return
+        }
+
+        guard let modLoaderCoordinator else {
+            loaderVersionNote = "Loader metadata service is unavailable."
+            return
+        }
+
+        isLoadingLoaderVersions = true
+        defer { isLoadingLoaderVersions = false }
+
+        do {
+            let versions = try await modLoaderCoordinator.availableVersions(
+                for: loaderType,
+                minecraftVersion: gameVersion,
+                forceRefresh: forceRefresh
+            )
+            availableLoaderVersions = versions
+            if versions.isEmpty {
+                loaderVersionNote = "No \(loaderType.displayName) builds listed for Minecraft \(gameVersion)."
+            } else {
+                loaderVersionNote = "Found \(versions.count) \(loaderType.displayName) build(s) for \(gameVersion)."
+                let trimmed = loaderVersion.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty || !versions.contains(where: { $0.version == trimmed }) {
+                    loaderVersion = versions.first(where: \.isRecommended)?.version
+                        ?? versions.first?.version
+                        ?? loaderVersion
+                }
+            }
+        } catch {
+            availableLoaderVersions = []
+            loaderVersionNote = error.localizedDescription
         }
     }
 

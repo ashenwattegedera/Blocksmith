@@ -7,6 +7,7 @@ public enum LaunchError: Error, LocalizedError, Sendable, Equatable {
     case missingClientJAR(path: String)
     case missingLibrary(path: String)
     case missingMainClass(versionID: String)
+    case missingLoaderProfile(loader: LoaderConfiguration.LoaderType, version: String)
     case processLaunchFailed(reason: String)
     case unexpectedTermination(exitCode: Int32, crashReportURL: URL?)
 
@@ -22,6 +23,8 @@ public enum LaunchError: Error, LocalizedError, Sendable, Equatable {
             return "Required library is missing at \"\(path)\". Run Install / Verify Files first."
         case .missingMainClass(let versionID):
             return "Resolved profile \(versionID) does not declare a mainClass."
+        case let .missingLoaderProfile(loader, version):
+            return "\(loader.displayName) \(version) metadata profile is missing. Run Install / Verify Files before launching."
         case .processLaunchFailed(let reason):
             return "Failed to launch Java process: \(reason)."
         case .unexpectedTermination(let exitCode, let crashReportURL):

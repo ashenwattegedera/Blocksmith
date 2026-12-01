@@ -69,15 +69,18 @@ final class LibraryViewModel {
     private let instanceCoordinator: InstanceCoordinating
     private let launchCoordinator: LaunchCoordinating?
     private let settingsCoordinator: SettingsCoordinating?
+    private let modLoaderCoordinator: ModLoaderCoordinating?
 
     init(
         instanceCoordinator: InstanceCoordinating,
         launchCoordinator: LaunchCoordinating? = nil,
-        settingsCoordinator: SettingsCoordinating? = nil
+        settingsCoordinator: SettingsCoordinating? = nil,
+        modLoaderCoordinator: ModLoaderCoordinating? = nil
     ) {
         self.instanceCoordinator = instanceCoordinator
         self.launchCoordinator = launchCoordinator
         self.settingsCoordinator = settingsCoordinator
+        self.modLoaderCoordinator = modLoaderCoordinator
     }
 
     var selectedInstance: MinecraftInstance? {
@@ -144,6 +147,21 @@ final class LibraryViewModel {
         if let versions = try? await instanceCoordinator.availableMinecraftVersions(forceRefresh: forceRefresh) {
             availableVersions = versions
         }
+    }
+
+    func availableLoaderVersions(
+        for loaderType: LoaderConfiguration.LoaderType,
+        minecraftVersion: String,
+        forceRefresh: Bool = false
+    ) async -> [LoaderVersion] {
+        guard loaderType.isModded, let modLoaderCoordinator else {
+            return []
+        }
+        return (try? await modLoaderCoordinator.availableVersions(
+            for: loaderType,
+            minecraftVersion: minecraftVersion,
+            forceRefresh: forceRefresh
+        )) ?? []
     }
 
     func createInstance(
@@ -275,6 +293,7 @@ final class LibraryViewModel {
             instance: instance,
             instanceCoordinator: instanceCoordinator,
             launchCoordinator: launchCoordinator,
+            modLoaderCoordinator: modLoaderCoordinator,
             onSaved: { [weak self] in
                 await self?.loadInstances()
             }

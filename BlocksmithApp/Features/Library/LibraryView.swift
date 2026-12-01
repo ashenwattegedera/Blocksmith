@@ -173,6 +173,13 @@ struct LibraryView: View {
                 onRefreshVersions: {
                     await viewModel.loadAvailableVersions(forceRefresh: true)
                 },
+                onFetchLoaderVersions: { loaderType, gameVersion, forceRefresh in
+                    await viewModel.availableLoaderVersions(
+                        for: loaderType,
+                        minecraftVersion: gameVersion,
+                        forceRefresh: forceRefresh
+                    )
+                },
                 onCreate: { request in
                     await viewModel.createInstance(request)
                 }

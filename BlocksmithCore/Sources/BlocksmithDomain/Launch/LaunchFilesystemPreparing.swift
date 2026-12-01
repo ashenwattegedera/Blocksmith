@@ -27,6 +27,7 @@ public protocol LaunchFilesystemPreparing: Sendable {
         _ archives: [NativeLibraryExtractionItem],
         into destinationURL: URL
     ) async throws
+    func loadLoaderProfile(for instanceID: UUID) async throws -> MinecraftVersionMetadata?
 }
 
 public extension LaunchFilesystemPreparing {
@@ -34,4 +35,8 @@ public extension LaunchFilesystemPreparing {
         _ archives: [NativeLibraryExtractionItem],
         into destinationURL: URL
     ) async throws {}
+
+    func loadLoaderProfile(for instanceID: UUID) async throws -> MinecraftVersionMetadata? {
+        nil
+    }
 }

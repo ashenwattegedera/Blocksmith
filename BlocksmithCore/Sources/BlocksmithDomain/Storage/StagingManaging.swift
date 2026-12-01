@@ -6,6 +6,13 @@ public protocol ArtifactPathResolving: Sendable {
     func libraryURL(relativePath: String) -> URL
     func assetObjectURL(relativeObjectPath: String) -> URL
     func instanceResolvedProfileURL(instanceID: UUID) -> URL
+    func librariesDirectoryURL() -> URL
+}
+
+public extension ArtifactPathResolving {
+    func librariesDirectoryURL() -> URL {
+        libraryURL(relativePath: "__placeholder__").deletingLastPathComponent()
+    }
 }
 
 /// Manages temporary staging directories and atomic installation metadata commits.
@@ -26,4 +33,19 @@ public protocol StagingManaging: Sendable {
         for instanceID: UUID,
         operationID: UUID
     ) async throws
+
+    /// Stages and atomically commits the child mod loader `MinecraftVersionMetadata` profile (`loader_profile.json`).
+    func commitLoaderProfile(
+        _ profile: MinecraftVersionMetadata,
+        for instanceID: UUID,
+        operationID: UUID
+    ) async throws
+}
+
+public extension StagingManaging {
+    func commitLoaderProfile(
+        _ profile: MinecraftVersionMetadata,
+        for instanceID: UUID,
+        operationID: UUID
+    ) async throws {}
 }

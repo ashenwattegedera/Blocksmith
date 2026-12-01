@@ -9,6 +9,7 @@ struct NewInstanceSheet: View {
     let availableVersions: [VersionManifest.Summary]
     let isLoadingVersions: Bool
     let onRefreshVersions: () async -> Void
+    let onFetchLoaderVersions: (LoaderConfiguration.LoaderType, String, Bool) async -> [LoaderVersion]
     let onCreate: (CreateInstanceRequest) async -> Bool
 
     @State private var name = ""
@@ -16,7 +17,10 @@ struct NewInstanceSheet: View {
     @State private var useCustomVersionEntry = false
     @State private var includeSnapshots = false
     @State private var selectedLoaderType: LoaderConfiguration.LoaderType = .vanilla
-    @State private var loaderVersion = "0.16.9"
+    @State private var loaderVersion = ""
+    @State private var availableLoaderVersions: [LoaderVersion] = []
+    @State private var isLoadingLoaderVersions = false
+    @State private var useCustomLoaderVersionEntry = false
     @State private var selectedIconName: String?
     @State private var minimumMemoryMB: Int
     @State private var maximumMemoryMB: Int
@@ -28,11 +32,13 @@ struct NewInstanceSheet: View {
         defaultMinimumMemoryMB: Int = MinecraftInstance.defaultMinimumMemoryMB,
         defaultMaximumMemoryMB: Int = MinecraftInstance.defaultMaximumMemoryMB,
         onRefreshVersions: @escaping () async -> Void = {},
+        onFetchLoaderVersions: @escaping (LoaderConfiguration.LoaderType, String, Bool) async -> [LoaderVersion] = { _, _, _ in [] },
         onCreate: @escaping (CreateInstanceRequest) async -> Bool
     ) {
         self.availableVersions = availableVersions
         self.isLoadingVersions = isLoadingVersions
         self.onRefreshVersions = onRefreshVersions
+        self.onFetchLoaderVersions = onFetchLoaderVersions
         self.onCreate = onCreate
         _minimumMemoryMB = State(initialValue: defaultMinimumMemoryMB)
         _maximumMemoryMB = State(initialValue: defaultMaximumMemoryMB)
@@ -50,9 +56,12 @@ struct NewInstanceSheet: View {
     }
 
     private var canCreate: Bool {
-        !isSubmitting
+        let hasValidLoader = !selectedLoaderType.isModded
+            || !loaderVersion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return !isSubmitting
             && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !gameVersion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && hasValidLoader
             && memoryRangeIsValid
     }
 
@@ -129,7 +138,45 @@ struct NewInstanceSheet: View {
                     }
 
                     if selectedLoaderType.isModded {
-                        TextField("Loader Version", text: $loaderVersion, prompt: Text("e.g. 0.16.9"))
+                        if !availableLoaderVersions.isEmpty && !useCustomLoaderVersionEntry {
+                            HStack {
+                                Picker("Loader Version", selection: $loaderVersion) {
+                                    ForEach(availableLoaderVersions) { version in
+                                        Text(version.displayLabel).tag(version.version)
+                                    }
+                                }
+
+                                Button {
+                                    Task { await refreshLoaderVersions(forceRefresh: true) }
+                                } label: {
+                                    Image(systemName: "arrow.clockwise")
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(isLoadingLoaderVersions)
+                                .help("Refresh \(selectedLoaderType.displayName) versions")
+                            }
+                        } else {
+                            HStack {
+                                TextField("Loader Version", text: $loaderVersion, prompt: Text("e.g. 0.16.9"))
+                                if isLoadingLoaderVersions {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                } else {
+                                    Button {
+                                        Task { await refreshLoaderVersions(forceRefresh: true) }
+                                    } label: {
+                                        Image(systemName: "arrow.clockwise")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .help("Fetch \(selectedLoaderType.displayName) versions")
+                                }
+                            }
+                        }
+
+                        if !availableLoaderVersions.isEmpty {
+                            Toggle("Enter loader version manually", isOn: $useCustomLoaderVersionEntry)
+                                .font(.caption)
+                        }
                     }
                 }
 
@@ -208,6 +255,29 @@ struct NewInstanceSheet: View {
                !filteredVersions.contains(where: { $0.id == gameVersion }) {
                 gameVersion = firstRelease
             }
+        }
+        .task(id: "\(selectedLoaderType.rawValue)-\(gameVersion)") {
+            await refreshLoaderVersions(forceRefresh: false)
+        }
+    }
+
+    private func refreshLoaderVersions(forceRefresh: Bool) async {
+        guard selectedLoaderType.isModded else {
+            availableLoaderVersions = []
+            loaderVersion = ""
+            return
+        }
+
+        isLoadingLoaderVersions = true
+        defer { isLoadingLoaderVersions = false }
+
+        let versions = await onFetchLoaderVersions(selectedLoaderType, gameVersion, forceRefresh)
+        availableLoaderVersions = versions
+        if !useCustomLoaderVersionEntry,
+           !versions.contains(where: { $0.version == loaderVersion }) {
+            loaderVersion = versions.first(where: \.isRecommended)?.version
+                ?? versions.first?.version
+                ?? ""
         }
     }
 

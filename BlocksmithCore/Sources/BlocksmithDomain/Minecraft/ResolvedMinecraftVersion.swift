@@ -10,6 +10,7 @@ public struct ResolvedLibrary: Sendable, Equatable {
     public let isNative: Bool
     public let requiresExtraction: Bool
     public let extractExcludes: [String]
+    public let isLocallyGenerated: Bool
 
     public init(
         coordinate: MavenCoordinate,
@@ -19,7 +20,8 @@ public struct ResolvedLibrary: Sendable, Equatable {
         size: Int? = nil,
         isNative: Bool = false,
         requiresExtraction: Bool = false,
-        extractExcludes: [String] = []
+        extractExcludes: [String] = [],
+        isLocallyGenerated: Bool = false
     ) {
         self.coordinate = coordinate
         self.relativePath = relativePath
@@ -29,6 +31,7 @@ public struct ResolvedLibrary: Sendable, Equatable {
         self.isNative = isNative
         self.requiresExtraction = requiresExtraction
         self.extractExcludes = extractExcludes
+        self.isLocallyGenerated = isLocallyGenerated
     }
 }
 
@@ -46,6 +49,11 @@ public struct ResolvedMinecraftVersion: Sendable, Equatable, Identifiable {
     public let gameArguments: [ArgumentValue]
     public let legacyMinecraftArguments: String?
     public let environment: EvaluationEnvironment
+
+    /// Base Mojang Minecraft version ID at the root of `inheritanceChain`.
+    public var baseGameVersionID: String {
+        inheritanceChain.last ?? id
+    }
 
     public init(
         id: String,

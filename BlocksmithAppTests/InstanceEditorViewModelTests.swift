@@ -1,6 +1,7 @@
 import XCTest
 @testable import Blocksmith
 import BlocksmithDomain
+import BlocksmithApplication
 
 @MainActor
 final class InstanceEditorViewModelTests: XCTestCase {
@@ -77,5 +78,47 @@ final class InstanceEditorViewModelTests: XCTestCase {
         let saved = await viewModel.save()
         XCTAssertFalse(saved)
         XCTAssertNotNil(viewModel.errorMessage)
+    }
+
+    func testLoadAvailableLoaderVersionsAutoSelectsRecommendedAndTracksChanges() async {
+        let original = MinecraftInstance(name: "Vanilla", gameVersion: "1.21.4")
+        let coordinator = MockInstanceCoordinator(initial: [original])
+        let loaderCoordinator = MockEditorModLoaderCoordinator(versions: [
+            LoaderVersion(loaderType: .fabric, version: "0.16.10-beta.1", gameVersion: "1.21.4", isStable: false),
+            LoaderVersion(loaderType: .fabric, version: "0.16.9", gameVersion: "1.21.4", isStable: true, isRecommended: true),
+        ])
+
+        let viewModel = InstanceEditorViewModel(
+            instance: original,
+            instanceCoordinator: coordinator,
+            modLoaderCoordinator: loaderCoordinator
+        )
+
+        XCTAssertFalse(viewModel.hasLoaderOrVersionChanges)
+        viewModel.loaderType = .fabric
+        await viewModel.loadAvailableLoaderVersions()
+
+        XCTAssertEqual(viewModel.availableLoaderVersions.count, 2)
+        XCTAssertEqual(viewModel.loaderVersion, "0.16.9")
+        XCTAssertTrue(viewModel.hasLoaderOrVersionChanges)
+        XCTAssertTrue(viewModel.hasUnsavedChanges)
+
+        viewModel.loaderType = .vanilla
+        await viewModel.loadAvailableLoaderVersions()
+        XCTAssertTrue(viewModel.availableLoaderVersions.isEmpty)
+        XCTAssertFalse(viewModel.hasLoaderOrVersionChanges)
+    }
+}
+
+private struct MockEditorModLoaderCoordinator: ModLoaderCoordinating {
+    let versions: [LoaderVersion]
+    var supportedLoaders: [LoaderConfiguration.LoaderType] { [.vanilla, .fabric] }
+
+    func availableVersions(
+        for loaderType: LoaderConfiguration.LoaderType,
+        minecraftVersion: String,
+        forceRefresh: Bool
+    ) async throws -> [LoaderVersion] {
+        versions.filter { $0.loaderType == loaderType && $0.gameVersion == minecraftVersion }
     }
 }
