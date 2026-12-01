@@ -154,6 +154,35 @@ final class LibraryViewModelTests: XCTestCase {
         await viewModel.loadAvailableVersions()
         XCTAssertTrue(viewModel.availableVersions.isEmpty)
     }
+
+    func testAvailableLoaderVersionsQueriesModLoaderCoordinator() async {
+        let loaderCoordinator = MockLibraryModLoaderCoordinator(versions: [
+            LoaderVersion(loaderType: .quilt, version: "0.27.1", gameVersion: "1.21.4", isRecommended: true),
+        ])
+        let viewModel = LibraryViewModel(
+            instanceCoordinator: MockInstanceCoordinator(),
+            modLoaderCoordinator: loaderCoordinator
+        )
+
+        let quiltVersions = await viewModel.availableLoaderVersions(for: .quilt, minecraftVersion: "1.21.4")
+        XCTAssertEqual(quiltVersions.map(\.version), ["0.27.1"])
+
+        let vanillaVersions = await viewModel.availableLoaderVersions(for: .vanilla, minecraftVersion: "1.21.4")
+        XCTAssertTrue(vanillaVersions.isEmpty)
+    }
+}
+
+private struct MockLibraryModLoaderCoordinator: ModLoaderCoordinating {
+    let versions: [LoaderVersion]
+    var supportedLoaders: [LoaderConfiguration.LoaderType] { [.vanilla, .quilt] }
+
+    func availableVersions(
+        for loaderType: LoaderConfiguration.LoaderType,
+        minecraftVersion: String,
+        forceRefresh: Bool
+    ) async throws -> [LoaderVersion] {
+        versions.filter { $0.loaderType == loaderType && $0.gameVersion == minecraftVersion }
+    }
 }
 
 actor MockInstanceCoordinator: InstanceCoordinating {
