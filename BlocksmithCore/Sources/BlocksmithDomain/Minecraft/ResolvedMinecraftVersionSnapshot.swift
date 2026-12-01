@@ -46,7 +46,7 @@ public struct ResolvedMinecraftVersionSnapshot: Codable, Sendable, Equatable {
             mainClass: resolved.mainClass,
             assetsID: resolved.assetsID,
             requiredJavaMajorVersion: resolved.requiredJavaMajorVersion,
-            clientJARRelativePath: resolved.clientDownload != nil ? "\(resolved.id)/\(resolved.id).jar" : nil,
+            clientJARRelativePath: resolved.clientDownload != nil ? "\(resolved.baseGameVersionID)/\(resolved.baseGameVersionID).jar" : nil,
             libraryRelativePaths: resolved.libraries.filter { !$0.isNative }.map(\.relativePath),
             nativeRelativePaths: resolved.libraries.filter(\.isNative).map(\.relativePath),
             installedAt: installedAt

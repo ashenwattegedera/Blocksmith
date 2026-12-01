@@ -90,10 +90,11 @@ public enum MinecraftVersionMerger: Sendable {
                                 coordinate: coordinate,
                                 relativePath: relativePath,
                                 downloadURL: artifact.url,
-                                sha1: artifact.sha1,
-                                size: artifact.size,
+                                sha1: artifact.sha1.isEmpty ? nil : artifact.sha1,
+                                size: artifact.size > 0 ? artifact.size : nil,
                                 isNative: isNative,
-                                extractExcludes: library.extract?.exclude ?? []
+                                extractExcludes: library.extract?.exclude ?? [],
+                                isLocallyGenerated: artifact.isLocallyGenerated
                             )
                         )
                     }

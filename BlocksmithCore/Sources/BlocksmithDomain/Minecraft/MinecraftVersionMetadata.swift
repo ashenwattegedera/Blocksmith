@@ -2,16 +2,58 @@ import Foundation
 
 /// Single downloadable file descriptor in Mojang version JSON.
 public struct DownloadArtifact: Codable, Sendable, Equatable {
+    public static let localArtifactPlaceholderURL = URL(string: "blocksmith://local-artifact")!
+
     public let path: String?
     public let sha1: String
     public let size: Int
     public let url: URL
+    public let isLocallyGenerated: Bool
 
-    public init(path: String? = nil, sha1: String, size: Int, url: URL) {
+    enum CodingKeys: String, CodingKey {
+        case path
+        case sha1
+        case size
+        case url
+        case isLocallyGenerated
+    }
+
+    public init(
+        path: String? = nil,
+        sha1: String,
+        size: Int,
+        url: URL,
+        isLocallyGenerated: Bool = false
+    ) {
         self.path = path
         self.sha1 = sha1
         self.size = size
         self.url = url
+        self.isLocallyGenerated = isLocallyGenerated
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.path = try container.decodeIfPresent(String.self, forKey: .path)
+        self.sha1 = try container.decodeIfPresent(String.self, forKey: .sha1) ?? ""
+        self.size = try container.decodeIfPresent(Int.self, forKey: .size) ?? 0
+
+        let rawURL = (try container.decodeIfPresent(String.self, forKey: .url) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if rawURL.isEmpty {
+            self.url = Self.localArtifactPlaceholderURL
+            self.isLocallyGenerated = true
+        } else if let parsed = URL(string: rawURL) {
+            self.url = parsed
+            let explicitLocal = try container.decodeIfPresent(Bool.self, forKey: .isLocallyGenerated) ?? false
+            self.isLocallyGenerated = explicitLocal || (parsed == Self.localArtifactPlaceholderURL)
+        } else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .url,
+                in: container,
+                debugDescription: "Invalid artifact URL: \(rawURL)"
+            )
+        }
     }
 }
 
