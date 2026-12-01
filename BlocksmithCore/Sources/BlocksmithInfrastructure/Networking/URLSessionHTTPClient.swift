@@ -12,6 +12,8 @@ public final class URLSessionHTTPClient: HTTPClient, Sendable {
 
     public func data(for request: HTTPRequest) async throws -> HTTPResponse {
         var urlRequest = URLRequest(url: request.url, timeoutInterval: request.timeoutInterval)
+        urlRequest.httpMethod = request.method
+        urlRequest.httpBody = request.body
         urlRequest.setValue(Self.defaultUserAgent, forHTTPHeaderField: "User-Agent")
         for (header, value) in request.headers {
             urlRequest.setValue(value, forHTTPHeaderField: header)

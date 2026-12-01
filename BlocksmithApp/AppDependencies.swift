@@ -12,13 +12,21 @@ final class AppDependencies {
     let settingsCoordinator: SettingsCoordinating
     let installationCoordinator: InstallationCoordinating
     let launchCoordinator: LaunchCoordinating
+    let accountCoordinator: AccountCoordinating
     let logger: AppLogging
 
     init(storagePaths: StoragePaths = .defaultApplicationSupport()) {
         let logger = OSLogLogger()
         let instanceRepository = FileInstanceRepository(paths: storagePaths)
         let settingsRepository = FileSettingsRepository(paths: storagePaths)
+        let accountRepository = FileAccountRepository(paths: storagePaths)
+        let tokenStore = KeychainTokenStore()
         let httpClient = URLSessionHTTPClient()
+        let authClient = MicrosoftAuthClient(
+            httpClient: httpClient,
+            configuration: .fromEnvironment(),
+            logger: logger
+        )
         let mojangClient = MojangAPIClient(
             httpClient: httpClient,
             paths: storagePaths,
@@ -41,7 +49,15 @@ final class AppDependencies {
         let processManager = JavaProcessManager(logger: logger)
         let instanceArchiver = LocalInstanceArchiver(paths: storagePaths, logger: logger)
 
+        let accountCoordinator = AccountCoordinator(
+            authService: authClient,
+            accountRepository: accountRepository,
+            tokenStore: tokenStore,
+            logger: logger
+        )
+
         self.logger = logger
+        self.accountCoordinator = accountCoordinator
         self.instanceCoordinator = InstanceCoordinator(
             repository: instanceRepository,
             settingsRepository: settingsRepository,
@@ -71,6 +87,7 @@ final class AppDependencies {
             artifactPaths: storageMaintenance,
             launchFilesystem: storageMaintenance,
             processManager: processManager,
+            activeAccountProvider: accountCoordinator,
             logger: logger
         )
     }
@@ -108,5 +125,9 @@ final class AppDependencies {
 
     func makeConsoleViewModel() -> ConsoleViewModel {
         ConsoleViewModel(launchCoordinator: launchCoordinator)
+    }
+
+    func makeAccountsViewModel() -> AccountsViewModel {
+        AccountsViewModel(accountCoordinator: accountCoordinator)
     }
 }

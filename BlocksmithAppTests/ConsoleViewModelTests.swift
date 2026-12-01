@@ -80,7 +80,7 @@ private actor MockConsoleLaunchCoordinator: LaunchCoordinating {
     private(set) var stoppedInstanceID: UUID?
     private(set) var stoppedForceFlag: Bool?
 
-    func launch(instanceID: UUID, player: LaunchPlayerProfile) async throws -> AsyncStream<ProcessEvent> {
+    func launch(instanceID: UUID, player: LaunchPlayerProfile?) async throws -> AsyncStream<ProcessEvent> {
         AsyncStream { $0.finish() }
     }
 

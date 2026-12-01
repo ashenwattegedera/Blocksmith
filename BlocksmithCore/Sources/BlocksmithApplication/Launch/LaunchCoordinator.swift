@@ -11,6 +11,7 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
     private let artifactPaths: ArtifactPathResolving
     private let launchFilesystem: LaunchFilesystemPreparing
     private let processManager: JavaProcessManaging
+    private let activeAccountProvider: (any ActiveAccountProviding)?
     private let logger: AppLogging
 
     public init(
@@ -21,6 +22,7 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
         artifactPaths: ArtifactPathResolving,
         launchFilesystem: LaunchFilesystemPreparing,
         processManager: JavaProcessManaging,
+        activeAccountProvider: (any ActiveAccountProviding)? = nil,
         logger: AppLogging
     ) {
         self.instanceRepository = instanceRepository
@@ -30,12 +32,13 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
         self.artifactPaths = artifactPaths
         self.launchFilesystem = launchFilesystem
         self.processManager = processManager
+        self.activeAccountProvider = activeAccountProvider
         self.logger = logger
     }
 
     public func launch(
         instanceID: UUID,
-        player: LaunchPlayerProfile = .offlinePlaceholder()
+        player: LaunchPlayerProfile? = nil
     ) async throws -> AsyncStream<ProcessEvent> {
         if await processManager.isRunning(instanceID: instanceID) {
             throw LaunchError.instanceAlreadyRunning(instanceID)
@@ -70,6 +73,15 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
             logsDirectoryURL: logsDirectoryURL
         )
 
+        let effectivePlayer: LaunchPlayerProfile
+        if let player {
+            effectivePlayer = player
+        } else if let authenticatedPlayer = try await activeAccountProvider?.activeLaunchPlayerProfile() {
+            effectivePlayer = authenticatedPlayer
+        } else {
+            effectivePlayer = .offlinePlaceholder()
+        }
+
         let nativeExtractions = try collectNativeExtractions(for: resolvedVersion)
         if !nativeExtractions.isEmpty {
             try await launchFilesystem.extractNativeLibraries(nativeExtractions, into: nativesDirectoryURL)
@@ -80,7 +92,7 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
             instance: instance,
             resolvedVersion: resolvedVersion,
             javaRuntime: runtime,
-            player: player,
+            player: effectivePlayer,
             gameDirectoryURL: gameDirectoryURL,
             assetsRootURL: launchFilesystem.assetsRootURL,
             librariesRootURL: launchFilesystem.librariesRootURL,
