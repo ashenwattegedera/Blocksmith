@@ -1,5 +1,16 @@
 import Foundation
 
+/// Legacy classifier native JAR descriptor to unpack into an instance's `natives/` directory.
+public struct NativeLibraryExtractionItem: Sendable, Equatable {
+    public let archiveURL: URL
+    public let excludes: [String]
+
+    public init(archiveURL: URL, excludes: [String] = []) {
+        self.archiveURL = archiveURL.standardizedFileURL
+        self.excludes = excludes
+    }
+}
+
 /// Filesystem preparation and existence checks needed by `LaunchCoordinator` without importing `FileManager`.
 public protocol LaunchFilesystemPreparing: Sendable {
     var assetsRootURL: URL { get }
@@ -12,4 +23,15 @@ public protocol LaunchFilesystemPreparing: Sendable {
         nativesDirectoryURL: URL,
         logsDirectoryURL: URL
     ) async throws
+    func extractNativeLibraries(
+        _ archives: [NativeLibraryExtractionItem],
+        into destinationURL: URL
+    ) async throws
+}
+
+public extension LaunchFilesystemPreparing {
+    func extractNativeLibraries(
+        _ archives: [NativeLibraryExtractionItem],
+        into destinationURL: URL
+    ) async throws {}
 }

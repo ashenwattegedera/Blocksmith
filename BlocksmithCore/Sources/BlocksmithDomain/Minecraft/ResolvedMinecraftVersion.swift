@@ -8,6 +8,7 @@ public struct ResolvedLibrary: Sendable, Equatable {
     public let sha1: String?
     public let size: Int?
     public let isNative: Bool
+    public let requiresExtraction: Bool
     public let extractExcludes: [String]
 
     public init(
@@ -17,6 +18,7 @@ public struct ResolvedLibrary: Sendable, Equatable {
         sha1: String? = nil,
         size: Int? = nil,
         isNative: Bool = false,
+        requiresExtraction: Bool = false,
         extractExcludes: [String] = []
     ) {
         self.coordinate = coordinate
@@ -25,6 +27,7 @@ public struct ResolvedLibrary: Sendable, Equatable {
         self.sha1 = sha1
         self.size = size
         self.isNative = isNative
+        self.requiresExtraction = requiresExtraction
         self.extractExcludes = extractExcludes
     }
 }
