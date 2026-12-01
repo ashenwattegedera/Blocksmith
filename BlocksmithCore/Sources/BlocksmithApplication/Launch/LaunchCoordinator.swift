@@ -47,11 +47,23 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
         var instance = try await instanceRepository.loadInstance(id: instanceID)
         try instance.validate()
 
-        let resolvedVersion = try await versionResolver.resolveVersion(
-            id: instance.gameVersion,
-            in: .macOSAppleSilicon,
-            forceRefresh: false
-        )
+        let resolvedVersion: ResolvedMinecraftVersion
+        if let loader = instance.loader, loader.isModded {
+            guard let loaderProfile = try await launchFilesystem.loadLoaderProfile(for: instance.id) else {
+                throw LaunchError.missingLoaderProfile(loader: loader.type, version: loader.version)
+            }
+            resolvedVersion = try await versionResolver.resolveProfile(
+                loaderProfile,
+                in: .macOSAppleSilicon,
+                forceRefresh: false
+            )
+        } else {
+            resolvedVersion = try await versionResolver.resolveVersion(
+                id: instance.gameVersion,
+                in: .macOSAppleSilicon,
+                forceRefresh: false
+            )
+        }
 
         let settings = try await settingsRepository.loadSettings()
         let overrideURL: URL? = instance.javaPath ?? settings.defaultJavaPath.map { URL(fileURLWithPath: $0) }
@@ -178,7 +190,7 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
             entries.append(libraryURL)
         }
 
-        let clientJARURL = artifactPaths.clientJARURL(versionID: resolvedVersion.id)
+        let clientJARURL = artifactPaths.clientJARURL(versionID: resolvedVersion.baseGameVersionID)
         guard launchFilesystem.fileExists(at: clientJARURL) else {
             throw LaunchError.missingClientJAR(path: clientJARURL.path)
         }

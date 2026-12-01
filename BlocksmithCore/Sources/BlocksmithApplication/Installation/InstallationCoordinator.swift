@@ -9,6 +9,7 @@ public final class InstallationCoordinator: InstallationCoordinating, Sendable {
     private let settingsRepository: SettingsRepository
     private let artifactPaths: ArtifactPathResolving
     private let stagingManager: StagingManaging
+    private let loaderRegistry: ModLoaderRegistry?
     private let logger: AppLogging
 
     public init(
@@ -18,6 +19,7 @@ public final class InstallationCoordinator: InstallationCoordinating, Sendable {
         settingsRepository: SettingsRepository,
         artifactPaths: ArtifactPathResolving,
         stagingManager: StagingManaging,
+        loaderRegistry: ModLoaderRegistry? = nil,
         logger: AppLogging
     ) {
         self.versionResolver = versionResolver
@@ -26,6 +28,7 @@ public final class InstallationCoordinator: InstallationCoordinating, Sendable {
         self.settingsRepository = settingsRepository
         self.artifactPaths = artifactPaths
         self.stagingManager = stagingManager
+        self.loaderRegistry = loaderRegistry
         self.logger = logger
     }
 
@@ -111,7 +114,7 @@ public final class InstallationCoordinator: InstallationCoordinating, Sendable {
         emit: @Sendable (InstallationProgressEvent) -> Void
     ) async throws -> (profile: ResolvedMinecraftVersion, totalFiles: Int) {
         try instance.validate()
-        _ = try await stagingManager.createStagingDirectory(operationID: operationID)
+        let stagingDir = try await stagingManager.createStagingDirectory(operationID: operationID)
 
         // Stage 1: Resolve Version
         try Task.checkCancellation()
@@ -121,20 +124,59 @@ public final class InstallationCoordinator: InstallationCoordinating, Sendable {
             throw MinecraftError.versionNotFound(instance.gameVersion)
         }
 
-        // Stage 2: Resolve Inheritance
+        // Stage 2: Resolve Loader & Inheritance
         try Task.checkCancellation()
         emit(InstallationProgressEvent(instanceID: instance.id, stage: .resolvingInheritance))
-        let resolved = try await versionResolver.resolveVersion(
-            id: instance.gameVersion,
-            in: environment,
-            forceRefresh: forceRefreshMetadata
-        )
+        let preparedLoader: LoaderPreparedInstallation?
+        let loaderAdapter: (any ModLoaderInstalling)?
+        let resolved: ResolvedMinecraftVersion
+
+        if let loader = instance.loader, loader.isModded {
+            let trimmedLoaderVersion = loader.version.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedLoaderVersion.isEmpty else {
+                throw LoaderError.missingLoaderVersion(loader.type)
+            }
+            let adapter = try (loaderRegistry ?? ModLoaderRegistry()).installer(for: loader.type)
+            let prepared = try await adapter.prepareInstallation(
+                for: instance.gameVersion,
+                loaderVersion: trimmedLoaderVersion,
+                stagingDirectoryURL: stagingDir,
+                forceRefresh: forceRefreshMetadata
+            )
+            preparedLoader = prepared
+            loaderAdapter = adapter
+            if let childProfile = prepared.childMetadata {
+                resolved = try await versionResolver.resolveProfile(
+                    childProfile,
+                    in: environment,
+                    forceRefresh: forceRefreshMetadata
+                )
+            } else {
+                resolved = try await versionResolver.resolveVersion(
+                    id: instance.gameVersion,
+                    in: environment,
+                    forceRefresh: forceRefreshMetadata
+                )
+            }
+        } else {
+            preparedLoader = nil
+            loaderAdapter = nil
+            resolved = try await versionResolver.resolveVersion(
+                id: instance.gameVersion,
+                in: environment,
+                forceRefresh: forceRefreshMetadata
+            )
+        }
 
         // Stage 3: Resolve Libraries, Natives & Assets
         try Task.checkCancellation()
         emit(InstallationProgressEvent(instanceID: instance.id, stage: .resolvingDependencies))
         let assetIndex = try await versionResolver.fetchAssetIndex(for: resolved)
-        let requests = buildDownloadRequests(resolved: resolved, assetIndex: assetIndex)
+        let requests = buildDownloadRequests(
+            resolved: resolved,
+            extraLibraries: preparedLoader?.extraLibraries ?? [],
+            assetIndex: assetIndex
+        )
 
         // Stages 4 & 5: Download & Verify Integrity
         if !requests.isEmpty {
@@ -170,7 +212,7 @@ public final class InstallationCoordinator: InstallationCoordinating, Sendable {
             }
         }
 
-        // Stage 6: Prepare Instance Directories
+        // Stage 6: Prepare Instance Directories & Finalize Loader Processors
         try Task.checkCancellation()
         emit(
             InstallationProgressEvent(
@@ -180,6 +222,14 @@ public final class InstallationCoordinator: InstallationCoordinating, Sendable {
                 totalFiles: requests.count
             )
         )
+        if let preparedLoader, let loaderAdapter {
+            try await loaderAdapter.finalizeInstallation(
+                preparedLoader,
+                clientJARURL: artifactPaths.clientJARURL(versionID: resolved.baseGameVersionID),
+                librariesRootURL: artifactPaths.librariesDirectoryURL(),
+                stagingDirectoryURL: stagingDir
+            )
+        }
         try await instanceRepository.saveInstance(instance)
 
         // Stage 7: Commit Staged Metadata
@@ -192,6 +242,9 @@ public final class InstallationCoordinator: InstallationCoordinating, Sendable {
                 totalFiles: requests.count
             )
         )
+        if let childProfile = preparedLoader?.childMetadata {
+            try await stagingManager.commitLoaderProfile(childProfile, for: instance.id, operationID: operationID)
+        }
         let snapshot = ResolvedMinecraftVersionSnapshot(from: resolved)
         try await stagingManager.commitResolvedProfile(snapshot, for: instance.id, operationID: operationID)
         logger.info(
@@ -204,25 +257,33 @@ public final class InstallationCoordinator: InstallationCoordinating, Sendable {
 
     private func buildDownloadRequests(
         resolved: ResolvedMinecraftVersion,
+        extraLibraries: [ResolvedLibrary],
         assetIndex: AssetIndex?
     ) -> [DownloadRequest] {
         var requests: [DownloadRequest] = []
 
         if let clientDownload = resolved.clientDownload {
+            let baseVersion = resolved.baseGameVersionID
             requests.append(
                 DownloadRequest(
-                    title: "\(resolved.id).jar",
+                    title: "\(baseVersion).jar",
                     subtitle: "Minecraft Client",
                     category: .client,
                     url: clientDownload.url,
-                    destinationURL: artifactPaths.clientJARURL(versionID: resolved.id),
+                    destinationURL: artifactPaths.clientJARURL(versionID: baseVersion),
                     expectedSHA1: clientDownload.sha1,
                     expectedSize: clientDownload.size
                 )
             )
         }
 
-        for library in resolved.libraries {
+        var seenLibraryPaths = Set<String>()
+        for library in resolved.libraries + extraLibraries {
+            guard !library.isLocallyGenerated,
+                  seenLibraryPaths.insert(library.relativePath).inserted
+            else {
+                continue
+            }
             requests.append(
                 DownloadRequest(
                     title: "\(library.coordinate.artifact)-\(library.coordinate.version).\(library.coordinate.packaging)",
