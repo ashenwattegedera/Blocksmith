@@ -13,6 +13,7 @@ final class AppDependencies {
     let installationCoordinator: InstallationCoordinating
     let launchCoordinator: LaunchCoordinating
     let accountCoordinator: AccountCoordinating
+    let modLoaderCoordinator: ModLoaderCoordinating
     let logger: AppLogging
 
     init(storagePaths: StoragePaths = .defaultApplicationSupport()) {
@@ -55,9 +56,21 @@ final class AppDependencies {
             tokenStore: tokenStore,
             logger: logger
         )
+        let loaderRegistry = ModLoaderRegistry(installers: [
+            VanillaInstaller(),
+            FabricInstaller(httpClient: httpClient, logger: logger),
+            QuiltInstaller(httpClient: httpClient, logger: logger),
+            ForgeInstaller(httpClient: httpClient, javaResolver: javaResolver, logger: logger),
+            NeoForgeInstaller(httpClient: httpClient, javaResolver: javaResolver, logger: logger),
+        ])
+        let modLoaderCoordinator = ModLoaderCoordinator(
+            registry: loaderRegistry,
+            logger: logger
+        )
 
         self.logger = logger
         self.accountCoordinator = accountCoordinator
+        self.modLoaderCoordinator = modLoaderCoordinator
         self.instanceCoordinator = InstanceCoordinator(
             repository: instanceRepository,
             settingsRepository: settingsRepository,
@@ -77,6 +90,7 @@ final class AppDependencies {
             settingsRepository: settingsRepository,
             artifactPaths: storageMaintenance,
             stagingManager: storageMaintenance,
+            loaderRegistry: loaderRegistry,
             logger: logger
         )
         self.launchCoordinator = LaunchCoordinator(
@@ -96,7 +110,8 @@ final class AppDependencies {
         LibraryViewModel(
             instanceCoordinator: instanceCoordinator,
             launchCoordinator: launchCoordinator,
-            settingsCoordinator: settingsCoordinator
+            settingsCoordinator: settingsCoordinator,
+            modLoaderCoordinator: modLoaderCoordinator
         )
     }
 
@@ -108,6 +123,7 @@ final class AppDependencies {
             instance: instance,
             instanceCoordinator: instanceCoordinator,
             launchCoordinator: launchCoordinator,
+            modLoaderCoordinator: modLoaderCoordinator,
             onSaved: onSaved
         )
     }

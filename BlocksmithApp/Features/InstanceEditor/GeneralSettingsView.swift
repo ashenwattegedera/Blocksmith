@@ -4,6 +4,7 @@ import BlocksmithDomain
 /// General instance identity, icon, Minecraft version, and mod loader settings.
 struct GeneralSettingsView: View {
     @Bindable var viewModel: InstanceEditorViewModel
+    @State private var useManualLoaderVersion = false
 
     var body: some View {
         Form {
@@ -29,7 +30,60 @@ struct GeneralSettingsView: View {
                 }
 
                 if viewModel.loaderType.isModded {
-                    TextField("Loader Version", text: $viewModel.loaderVersion, prompt: Text("e.g. 0.16.9"))
+                    if !viewModel.availableLoaderVersions.isEmpty && !useManualLoaderVersion {
+                        HStack {
+                            Picker("Loader Version", selection: $viewModel.loaderVersion) {
+                                ForEach(viewModel.availableLoaderVersions) { version in
+                                    Text(version.displayLabel).tag(version.version)
+                                }
+                            }
+
+                            Button {
+                                Task { await viewModel.loadAvailableLoaderVersions(forceRefresh: true) }
+                            } label: {
+                                Image(systemName: "arrow.clockwise")
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(viewModel.isLoadingLoaderVersions)
+                            .help("Refresh available \(viewModel.loaderType.displayName) versions")
+                        }
+                    } else {
+                        HStack {
+                            TextField("Loader Version", text: $viewModel.loaderVersion, prompt: Text("e.g. 0.16.9"))
+                            if viewModel.isLoadingLoaderVersions {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Button {
+                                    Task { await viewModel.loadAvailableLoaderVersions(forceRefresh: true) }
+                                } label: {
+                                    Image(systemName: "arrow.clockwise")
+                                }
+                                .buttonStyle(.borderless)
+                                .help("Fetch \(viewModel.loaderType.displayName) versions")
+                            }
+                        }
+                    }
+
+                    if !viewModel.availableLoaderVersions.isEmpty {
+                        Toggle("Enter loader version manually", isOn: $useManualLoaderVersion)
+                            .font(.caption)
+                    }
+
+                    if let note = viewModel.loaderVersionNote {
+                        Text(note)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if viewModel.hasLoaderOrVersionChanges {
+                    Label(
+                        "Save your changes and run Install / Verify Files to apply the updated loader profile.",
+                        systemImage: "arrow.down.circle"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.orange)
                 }
             }
 
@@ -48,5 +102,8 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .task(id: "\(viewModel.loaderType.rawValue)-\(viewModel.gameVersion)") {
+            await viewModel.loadAvailableLoaderVersions()
+        }
     }
 }
