@@ -219,6 +219,13 @@ public actor DownloadEngine: Downloading {
             return nil
         }
 
+        if let expectedSHA512 = request.expectedSHA512 {
+            let actualSHA512 = SHA512Digest.hex(of: data)
+            if actualSHA512 != expectedSHA512 {
+                return nil
+            }
+        }
+
         return DownloadResult(
             request: request,
             destinationURL: destination,
@@ -325,6 +332,17 @@ public actor DownloadEngine: Downloading {
                 expected: expectedSHA1,
                 actual: actualSHA1
             )
+        }
+
+        if let expectedSHA512 = request.expectedSHA512 {
+            let actualSHA512 = SHA512Digest.hex(of: data)
+            if actualSHA512 != expectedSHA512 {
+                throw DownloadError.checksumMismatch(
+                    url: request.url.absoluteString,
+                    expected: expectedSHA512,
+                    actual: actualSHA512
+                )
+            }
         }
 
         try Task.checkCancellation()
