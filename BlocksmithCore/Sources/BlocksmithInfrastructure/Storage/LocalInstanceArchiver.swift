@@ -180,6 +180,7 @@ public actor LocalInstanceArchiver: InstanceArchiving {
                 gameArguments: manifest.instance.gameArguments,
                 relativeGameDirectory: MinecraftInstance.defaultRelativeGameDirectory,
                 iconName: manifest.instance.iconName,
+                modpack: manifest.instance.modpack,
                 createdAt: Date(),
                 lastPlayedAt: nil
             )

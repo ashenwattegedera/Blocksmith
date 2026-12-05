@@ -11,6 +11,7 @@ public enum LogCategory: String, Sendable, CaseIterable {
     case authentication = "Authentication"
     case loaders = "Loaders"
     case mods = "Mods"
+    case modpacks = "Modpacks"
     case storage = "Storage"
 }
 

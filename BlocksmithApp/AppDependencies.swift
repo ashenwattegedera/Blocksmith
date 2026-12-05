@@ -15,6 +15,7 @@ final class AppDependencies {
     let accountCoordinator: AccountCoordinating
     let modLoaderCoordinator: ModLoaderCoordinating
     let modCoordinator: ModCoordinating
+    let modpackCoordinator: ModpackCoordinating
     let logger: AppLogging
 
     init(storagePaths: StoragePaths = .defaultApplicationSupport()) {
@@ -79,11 +80,43 @@ final class AppDependencies {
             downloader: downloader,
             logger: logger
         )
+        let curseForgeModpackProvider = CurseForgeModpackProvider(
+            httpClient: httpClient,
+            downloader: downloader,
+            paths: storagePaths,
+            configuration: .fromEnvironment(),
+            logger: logger
+        )
+        let modpackProviderRegistry = ModpackProviderRegistry(providers: [
+            ModrinthModpackProvider(
+                httpClient: httpClient,
+                downloader: downloader,
+                paths: storagePaths,
+                logger: logger
+            ),
+            curseForgeModpackProvider,
+            LocalArchiveModpackProvider(),
+            PrismMultiMCModpackProvider(),
+        ])
+        let modpackArchiveProcessor = ModpackArchiveProcessor(paths: storagePaths, logger: logger)
+        let modpackCoordinator = ModpackCoordinator(
+            providerRegistry: modpackProviderRegistry,
+            archiveHandler: modpackArchiveProcessor,
+            curseForgeFileResolver: curseForgeModpackProvider,
+            instanceRepository: instanceRepository,
+            settingsRepository: settingsRepository,
+            contentRepository: contentRepository,
+            downloader: downloader,
+            instanceArchiver: instanceArchiver,
+            runningProcessChecker: processManager,
+            logger: logger
+        )
 
         self.logger = logger
         self.accountCoordinator = accountCoordinator
         self.modLoaderCoordinator = modLoaderCoordinator
         self.modCoordinator = modCoordinator
+        self.modpackCoordinator = modpackCoordinator
         self.instanceCoordinator = InstanceCoordinator(
             repository: instanceRepository,
             settingsRepository: settingsRepository,
@@ -125,7 +158,8 @@ final class AppDependencies {
             launchCoordinator: launchCoordinator,
             settingsCoordinator: settingsCoordinator,
             modLoaderCoordinator: modLoaderCoordinator,
-            modCoordinator: modCoordinator
+            modCoordinator: modCoordinator,
+            modpackCoordinator: modpackCoordinator
         )
     }
 

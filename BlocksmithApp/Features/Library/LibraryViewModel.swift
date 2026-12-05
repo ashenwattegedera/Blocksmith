@@ -65,25 +65,41 @@ final class LibraryViewModel {
     var instancePendingExport: MinecraftInstance?
     var isPresentingNewInstanceSheet = false
     var isPresentingImportPicker = false
+    var isPresentingModpackBrowser = false
+    var isImportingModpack = false
+    var isDropTargeted = false
+
+    var modpackSearchProvider: ModpackProviderType = .modrinth
+    var modpackSearchQuery = ""
+    private(set) var modpackSearchResults: [Modpack] = []
+    private(set) var isSearchingModpacks = false
+    private(set) var installingModpackIDs: Set<String> = []
+    private(set) var availableModpackUpdates: [UUID: ModpackVersion] = [:]
+    private(set) var checkingUpdateInstanceID: UUID?
+    private(set) var updatingModpackInstanceID: UUID?
+    var instancePendingMrpackExport: MinecraftInstance?
 
     private let instanceCoordinator: InstanceCoordinating
     private let launchCoordinator: LaunchCoordinating?
     private let settingsCoordinator: SettingsCoordinating?
     private let modLoaderCoordinator: ModLoaderCoordinating?
     private let modCoordinator: ModCoordinating?
+    private let modpackCoordinator: ModpackCoordinating?
 
     init(
         instanceCoordinator: InstanceCoordinating,
         launchCoordinator: LaunchCoordinating? = nil,
         settingsCoordinator: SettingsCoordinating? = nil,
         modLoaderCoordinator: ModLoaderCoordinating? = nil,
-        modCoordinator: ModCoordinating? = nil
+        modCoordinator: ModCoordinating? = nil,
+        modpackCoordinator: ModpackCoordinating? = nil
     ) {
         self.instanceCoordinator = instanceCoordinator
         self.launchCoordinator = launchCoordinator
         self.settingsCoordinator = settingsCoordinator
         self.modLoaderCoordinator = modLoaderCoordinator
         self.modCoordinator = modCoordinator
+        self.modpackCoordinator = modpackCoordinator
     }
 
     var selectedInstance: MinecraftInstance? {
@@ -100,7 +116,7 @@ final class LibraryViewModel {
         case .libraryModded:
             instances.filter(\.isModded)
         case .libraryModpacks:
-            []
+            instances.filter(\.isModpack)
         case .downloads, .console, .accounts, .mods:
             []
         }
@@ -241,13 +257,173 @@ final class LibraryViewModel {
     }
 
     func suggestedExportFileName(for instance: MinecraftInstance) -> String {
+        "\(sanitizedFileStem(from: instance.name)).blocksmith.zip"
+    }
+
+    func suggestedMrpackFileName(for instance: MinecraftInstance) -> String {
+        "\(sanitizedFileStem(from: instance.name)).mrpack"
+    }
+
+    func isModpackProviderConfigured(_ provider: ModpackProviderType) -> Bool {
+        modpackCoordinator?.isProviderConfigured(provider) ?? false
+    }
+
+    func importArchiveOrModpack(from url: URL, nameOverride: String? = nil) async -> MinecraftInstance? {
+        guard let modpackCoordinator else {
+            return await importInstance(from: url, nameOverride: nameOverride)
+        }
+
+        isImportingModpack = true
+        defer { isImportingModpack = false }
+
+        do {
+            let imported = try await modpackCoordinator.importModpack(from: url, nameOverride: nameOverride)
+            instances = try await instanceCoordinator.listInstances()
+            selectedInstanceID = imported.id
+            errorMessage = nil
+            statusMessage = "Imported \"\(imported.name)\" (Minecraft \(imported.gameVersion))."
+            return imported
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    func handleDroppedArchiveURLs(_ urls: [URL]) async {
+        let supported = urls.filter { url in
+            let ext = url.pathExtension.lowercased()
+            return ext == "mrpack" || ext == "zip"
+        }
+        guard !supported.isEmpty else {
+            errorMessage = "Drop a .mrpack, CurseForge .zip, Prism/MultiMC .zip, or .blocksmith.zip archive."
+            return
+        }
+
+        var importedCount = 0
+        for url in supported {
+            if await importArchiveOrModpack(from: url) != nil {
+                importedCount += 1
+            }
+        }
+        if importedCount > 1 {
+            statusMessage = "Imported \(importedCount) modpack archives."
+        }
+    }
+
+    func searchModpacks() async {
+        guard let modpackCoordinator else {
+            errorMessage = "Modpack catalog coordinator is not configured."
+            return
+        }
+        isSearchingModpacks = true
+        defer { isSearchingModpacks = false }
+        errorMessage = nil
+
+        do {
+            modpackSearchResults = try await modpackCoordinator.search(
+                query: modpackSearchQuery,
+                provider: modpackSearchProvider
+            )
+        } catch {
+            modpackSearchResults = []
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func installModpack(_ modpack: Modpack) async -> Bool {
+        guard let modpackCoordinator else {
+            errorMessage = "Modpack catalog coordinator is not configured."
+            return false
+        }
+        guard !installingModpackIDs.contains(modpack.id) else {
+            return false
+        }
+
+        installingModpackIDs.insert(modpack.id)
+        defer { installingModpackIDs.remove(modpack.id) }
+        errorMessage = nil
+        statusMessage = nil
+
+        do {
+            let imported = try await modpackCoordinator.installModpack(modpack, version: nil, nameOverride: nil)
+            instances = try await instanceCoordinator.listInstances()
+            selectedInstanceID = imported.id
+            statusMessage = "Installed modpack \"\(imported.name)\" (Minecraft \(imported.gameVersion))."
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func checkModpackUpdate(for instance: MinecraftInstance) async {
+        guard let modpackCoordinator else { return }
+        checkingUpdateInstanceID = instance.id
+        defer { checkingUpdateInstanceID = nil }
+        errorMessage = nil
+
+        do {
+            if let update = try await modpackCoordinator.checkForUpdate(for: instance) {
+                availableModpackUpdates[instance.id] = update
+                statusMessage = "Update \(update.versionNumber) is available for \"\(instance.name)\"."
+            } else {
+                availableModpackUpdates.removeValue(forKey: instance.id)
+                statusMessage = "\"\(instance.name)\" is already on the latest modpack version."
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func applyModpackUpdate(for instance: MinecraftInstance) async -> Bool {
+        guard let modpackCoordinator, let targetVersion = availableModpackUpdates[instance.id] else {
+            return false
+        }
+        updatingModpackInstanceID = instance.id
+        defer { updatingModpackInstanceID = nil }
+        errorMessage = nil
+
+        do {
+            let updated = try await modpackCoordinator.updateModpack(for: instance.id, to: targetVersion)
+            availableModpackUpdates.removeValue(forKey: instance.id)
+            instances = try await instanceCoordinator.listInstances()
+            selectedInstanceID = updated.id
+            statusMessage = "Updated modpack \"\(updated.name)\" to \(targetVersion.versionNumber)."
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func exportInstanceAsMrpack(_ instance: MinecraftInstance, to destinationURL: URL) async -> Bool {
+        guard let modpackCoordinator else {
+            errorMessage = "Modpack export coordinator is not configured."
+            return false
+        }
+        errorMessage = nil
+
+        do {
+            let exportedURL = try await modpackCoordinator.exportModpack(
+                instanceID: instance.id,
+                to: destinationURL,
+                format: .modrinthMrpack
+            )
+            statusMessage = "Exported \"\(instance.name)\" as \(exportedURL.lastPathComponent)."
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    private func sanitizedFileStem(from rawName: String) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
-        let sanitized = instance.name
+        let sanitized = rawName
             .components(separatedBy: allowed.inverted)
             .filter { !$0.isEmpty }
             .joined(separator: "-")
-        let base = sanitized.isEmpty ? "instance" : sanitized
-        return "\(base).blocksmith.zip"
+        return sanitized.isEmpty ? "instance" : sanitized
     }
 
     func updateInstance(_ instance: MinecraftInstance) async -> Bool {

@@ -6,11 +6,15 @@ struct InstanceGrid: View {
     let instances: [MinecraftInstance]
     @Binding var selectedInstanceID: UUID?
     var runningInstanceIDs: Set<UUID> = []
+    var updateAvailableInstanceIDs: Set<UUID> = []
     let onPlay: (MinecraftInstance) -> Void
     var onInstall: (MinecraftInstance) -> Void = { _ in }
     let onEdit: (MinecraftInstance) -> Void
     var onClone: (MinecraftInstance) -> Void = { _ in }
     var onExport: (MinecraftInstance) -> Void = { _ in }
+    var onExportMrpack: (MinecraftInstance) -> Void = { _ in }
+    var onCheckModpackUpdate: (MinecraftInstance) -> Void = { _ in }
+    var onUpdateModpack: (MinecraftInstance) -> Void = { _ in }
     let onOpenFolder: (MinecraftInstance) -> Void
     let onRequestDelete: (MinecraftInstance) -> Void
 
@@ -26,11 +30,15 @@ struct InstanceGrid: View {
                         instance: instance,
                         isSelected: selectedInstanceID == instance.id,
                         isRunning: runningInstanceIDs.contains(instance.id),
+                        hasAvailableUpdate: updateAvailableInstanceIDs.contains(instance.id),
                         onPlay: { onPlay(instance) },
                         onInstall: { onInstall(instance) },
                         onEdit: { onEdit(instance) },
                         onClone: { onClone(instance) },
                         onExport: { onExport(instance) },
+                        onExportMrpack: { onExportMrpack(instance) },
+                        onCheckModpackUpdate: { onCheckModpackUpdate(instance) },
+                        onUpdateModpack: { onUpdateModpack(instance) },
                         onOpenFolder: { onOpenFolder(instance) },
                         onRequestDelete: { onRequestDelete(instance) }
                     )

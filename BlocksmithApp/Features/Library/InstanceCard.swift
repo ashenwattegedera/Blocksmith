@@ -6,11 +6,15 @@ struct InstanceCard: View {
     let instance: MinecraftInstance
     var isSelected: Bool = false
     var isRunning: Bool = false
+    var hasAvailableUpdate: Bool = false
     let onPlay: () -> Void
     var onInstall: () -> Void = {}
     let onEdit: () -> Void
     var onClone: () -> Void = {}
     var onExport: () -> Void = {}
+    var onExportMrpack: () -> Void = {}
+    var onCheckModpackUpdate: () -> Void = {}
+    var onUpdateModpack: () -> Void = {}
     let onOpenFolder: () -> Void
     let onRequestDelete: () -> Void
 
@@ -28,6 +32,10 @@ struct InstanceCard: View {
 
                     if isRunning {
                         StatusBadge(text: "Running", tint: .green)
+                    } else if hasAvailableUpdate {
+                        StatusBadge(text: "Update", tint: .orange)
+                    } else if instance.isModpack {
+                        StatusBadge(text: "Modpack", tint: .purple)
                     }
 
                     StatusBadge(
@@ -67,6 +75,11 @@ struct InstanceCard: View {
             onEdit: onEdit,
             onClone: onClone,
             onExport: onExport,
+            onExportMrpack: onExportMrpack,
+            isModpack: instance.isModpack,
+            hasAvailableUpdate: hasAvailableUpdate,
+            onCheckModpackUpdate: onCheckModpackUpdate,
+            onUpdateModpack: onUpdateModpack,
             onOpenFolder: onOpenFolder,
             onRequestDelete: onRequestDelete
         )

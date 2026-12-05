@@ -54,6 +54,9 @@ public struct MinecraftInstance: Codable, Identifiable, Sendable, Equatable {
     /// Optional SF Symbol name or custom icon identifier.
     public var iconName: String?
 
+    /// Optional modpack provenance and managed file tracking metadata.
+    public var modpack: ModpackMetadata?
+
     /// Timestamp when the instance was created.
     public let createdAt: Date
 
@@ -74,6 +77,7 @@ public struct MinecraftInstance: Codable, Identifiable, Sendable, Equatable {
         gameArguments: [String] = [],
         relativeGameDirectory: String = MinecraftInstance.defaultRelativeGameDirectory,
         iconName: String? = nil,
+        modpack: ModpackMetadata? = nil,
         createdAt: Date = Date(),
         lastPlayedAt: Date? = nil
     ) {
@@ -89,6 +93,7 @@ public struct MinecraftInstance: Codable, Identifiable, Sendable, Equatable {
         self.gameArguments = gameArguments
         self.relativeGameDirectory = relativeGameDirectory
         self.iconName = iconName
+        self.modpack = modpack
         self.createdAt = createdAt
         self.lastPlayedAt = lastPlayedAt
     }
@@ -96,6 +101,11 @@ public struct MinecraftInstance: Codable, Identifiable, Sendable, Equatable {
     /// Whether this instance uses a non-vanilla mod loader.
     public var isModded: Bool {
         loader?.isModded == true
+    }
+
+    /// Whether this instance was imported or installed as a modpack.
+    public var isModpack: Bool {
+        modpack != nil
     }
 
     /// Validates instance invariants prior to persistence or launch.

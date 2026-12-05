@@ -7,6 +7,11 @@ struct InstanceContextMenuModifier: ViewModifier {
     let onEdit: () -> Void
     let onClone: () -> Void
     let onExport: () -> Void
+    let onExportMrpack: () -> Void
+    let isModpack: Bool
+    let hasAvailableUpdate: Bool
+    let onCheckModpackUpdate: () -> Void
+    let onUpdateModpack: () -> Void
     let onOpenFolder: () -> Void
     let onRequestDelete: () -> Void
 
@@ -32,6 +37,22 @@ struct InstanceContextMenuModifier: ViewModifier {
                 Label("Export Archive…", systemImage: "square.and.arrow.up")
             }
 
+            Button(action: onExportMrpack) {
+                Label("Export as Modrinth (.mrpack)…", systemImage: "shippingbox")
+            }
+
+            if isModpack {
+                if hasAvailableUpdate {
+                    Button(action: onUpdateModpack) {
+                        Label("Update Modpack", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                    }
+                } else {
+                    Button(action: onCheckModpackUpdate) {
+                        Label("Check for Modpack Update", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+            }
+
             Button(action: onOpenFolder) {
                 Label("Open Game Folder", systemImage: "folder")
             }
@@ -52,6 +73,11 @@ extension View {
         onEdit: @escaping () -> Void,
         onClone: @escaping () -> Void = {},
         onExport: @escaping () -> Void = {},
+        onExportMrpack: @escaping () -> Void = {},
+        isModpack: Bool = false,
+        hasAvailableUpdate: Bool = false,
+        onCheckModpackUpdate: @escaping () -> Void = {},
+        onUpdateModpack: @escaping () -> Void = {},
         onOpenFolder: @escaping () -> Void,
         onRequestDelete: @escaping () -> Void
     ) -> some View {
@@ -62,6 +88,11 @@ extension View {
                 onEdit: onEdit,
                 onClone: onClone,
                 onExport: onExport,
+                onExportMrpack: onExportMrpack,
+                isModpack: isModpack,
+                hasAvailableUpdate: hasAvailableUpdate,
+                onCheckModpackUpdate: onCheckModpackUpdate,
+                onUpdateModpack: onUpdateModpack,
                 onOpenFolder: onOpenFolder,
                 onRequestDelete: onRequestDelete
             )

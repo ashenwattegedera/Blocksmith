@@ -50,6 +50,7 @@
 		B30000200000000000000019 /* ModsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000019 /* ModsViewModel.swift */; };
 		B3000020000000000000001A /* ModsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000001A /* ModsView.swift */; };
 		B3000020000000000000001B /* ContentManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000001B /* ContentManagementView.swift */; };
+		B3000020000000000000001C /* ModpackBrowserSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000001C /* ModpackBrowserSheet.swift */; };
 		B20000070000000000000001 /* BlocksmithDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000001 /* BlocksmithDomain */; };
 		B20000070000000000000002 /* BlocksmithApplication in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000002 /* BlocksmithApplication */; };
 		B20000200000000000000001 /* LibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000100000000000000001 /* LibraryViewModelTests.swift */; };
@@ -60,6 +61,7 @@
 		B40000200000000000000004 /* SettingsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000004 /* SettingsViewModelTests.swift */; };
 		B40000200000000000000005 /* AccountsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000005 /* AccountsViewModelTests.swift */; };
 		B40000200000000000000006 /* ModsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000006 /* ModsViewModelTests.swift */; };
+		B40000200000000000000007 /* ModpackLibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000007 /* ModpackLibraryViewModelTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -114,6 +116,7 @@
 		B30000100000000000000019 /* ModsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModsViewModel.swift; sourceTree = "<group>"; };
 		B3000010000000000000001A /* ModsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModsView.swift; sourceTree = "<group>"; };
 		B3000010000000000000001B /* ContentManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentManagementView.swift; sourceTree = "<group>"; };
+		B3000010000000000000001C /* ModpackBrowserSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModpackBrowserSheet.swift; sourceTree = "<group>"; };
 		B20000080000000000000001 /* BlocksmithAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlocksmithAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000100000000000000001 /* LibraryViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViewModelTests.swift; sourceTree = "<group>"; };
 		B20000100000000000000002 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
@@ -123,6 +126,7 @@
 		B40000100000000000000004 /* SettingsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModelTests.swift; sourceTree = "<group>"; };
 		B40000100000000000000005 /* AccountsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsViewModelTests.swift; sourceTree = "<group>"; };
 		B40000100000000000000006 /* ModsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModsViewModelTests.swift; sourceTree = "<group>"; };
+		B40000100000000000000007 /* ModpackLibraryViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModpackLibraryViewModelTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -206,6 +210,7 @@
 				B30000100000000000000006 /* InstanceGrid.swift */,
 				B30000100000000000000007 /* InstanceList.swift */,
 				B10000100000000000000008 /* NewInstanceSheet.swift */,
+				B3000010000000000000001C /* ModpackBrowserSheet.swift */,
 			);
 			path = Library;
 			sourceTree = "<group>";
@@ -304,6 +309,7 @@
 				B40000100000000000000004 /* SettingsViewModelTests.swift */,
 				B40000100000000000000005 /* AccountsViewModelTests.swift */,
 				B40000100000000000000006 /* ModsViewModelTests.swift */,
+				B40000100000000000000007 /* ModpackLibraryViewModelTests.swift */,
 			);
 			path = BlocksmithAppTests;
 			sourceTree = "<group>";
@@ -458,6 +464,7 @@
 				B30000200000000000000019 /* ModsViewModel.swift in Sources */,
 				B3000020000000000000001A /* ModsView.swift in Sources */,
 				B3000020000000000000001B /* ContentManagementView.swift in Sources */,
+				B3000020000000000000001C /* ModpackBrowserSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -473,6 +480,7 @@
 				B40000200000000000000004 /* SettingsViewModelTests.swift in Sources */,
 				B40000200000000000000005 /* AccountsViewModelTests.swift in Sources */,
 				B40000200000000000000006 /* ModsViewModelTests.swift in Sources */,
+				B40000200000000000000007 /* ModpackLibraryViewModelTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

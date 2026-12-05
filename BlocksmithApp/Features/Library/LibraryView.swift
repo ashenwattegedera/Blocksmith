@@ -49,6 +49,7 @@ struct LibraryView: View {
                             instances: displayedInstances,
                             selectedInstanceID: $viewModel.selectedInstanceID,
                             runningInstanceIDs: viewModel.runningInstanceIDs,
+                            updateAvailableInstanceIDs: Set(viewModel.availableModpackUpdates.keys),
                             onPlay: { instance in
                                 if let onPlay {
                                     onPlay(instance)
@@ -62,6 +63,13 @@ struct LibraryView: View {
                                 Task { _ = await viewModel.cloneInstance(instance) }
                             },
                             onExport: { viewModel.instancePendingExport = $0 },
+                            onExportMrpack: { viewModel.instancePendingMrpackExport = $0 },
+                            onCheckModpackUpdate: { instance in
+                                Task { await viewModel.checkModpackUpdate(for: instance) }
+                            },
+                            onUpdateModpack: { instance in
+                                Task { _ = await viewModel.applyModpackUpdate(for: instance) }
+                            },
                             onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
                             onRequestDelete: { viewModel.instancePendingDeletion = $0 }
                         )
@@ -70,6 +78,7 @@ struct LibraryView: View {
                             instances: displayedInstances,
                             selectedInstanceID: $viewModel.selectedInstanceID,
                             runningInstanceIDs: viewModel.runningInstanceIDs,
+                            updateAvailableInstanceIDs: Set(viewModel.availableModpackUpdates.keys),
                             onPlay: { instance in
                                 if let onPlay {
                                     onPlay(instance)
@@ -83,6 +92,13 @@ struct LibraryView: View {
                                 Task { _ = await viewModel.cloneInstance(instance) }
                             },
                             onExport: { viewModel.instancePendingExport = $0 },
+                            onExportMrpack: { viewModel.instancePendingMrpackExport = $0 },
+                            onCheckModpackUpdate: { instance in
+                                Task { await viewModel.checkModpackUpdate(for: instance) }
+                            },
+                            onUpdateModpack: { instance in
+                                Task { _ = await viewModel.applyModpackUpdate(for: instance) }
+                            },
                             onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
                             onRequestDelete: { viewModel.instancePendingDeletion = $0 }
                         )
@@ -90,6 +106,47 @@ struct LibraryView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                if viewModel.isDropTargeted {
+                    RoundedRectangle(cornerRadius: BlocksmithRadius.lg)
+                        .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: BlocksmithRadius.lg))
+                        .overlay {
+                            VStack(spacing: BlocksmithSpacing.sm) {
+                                Image(systemName: "shippingbox.and.arrow.backward.fill")
+                                    .font(.system(size: 36))
+                                    .foregroundStyle(Color.accentColor)
+                                Text("Drop Modpack or Instance Archive to Import")
+                                    .font(.headline)
+                                Text("Supports .mrpack, CurseForge .zip, Prism/MultiMC, and .blocksmith.zip")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(BlocksmithSpacing.lg)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: BlocksmithRadius.md))
+                        }
+                        .padding(BlocksmithSpacing.md)
+                } else if viewModel.isImportingModpack {
+                    ZStack {
+                        Color.black.opacity(0.25)
+                        VStack(spacing: BlocksmithSpacing.sm) {
+                            ProgressView()
+                            Text("Importing modpack archive…")
+                                .font(.headline)
+                        }
+                        .padding(BlocksmithSpacing.xl)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: BlocksmithRadius.lg))
+                    }
+                }
+            }
+            .dropDestination(for: URL.self) { items, _ in
+                Task { @MainActor in
+                    await viewModel.handleDroppedArchiveURLs(items)
+                }
+                return !items.isEmpty
+            } isTargeted: { targeted in
+                viewModel.isDropTargeted = targeted
+            }
         }
         .navigationTitle(section.title)
         .searchable(text: $viewModel.searchText, prompt: "Filter instances")
@@ -146,11 +203,18 @@ struct LibraryView: View {
                 .help("Reload instances from storage")
 
                 Button {
+                    viewModel.isPresentingModpackBrowser = true
+                } label: {
+                    Label("Modpacks", systemImage: "shippingbox")
+                }
+                .help("Browse and install Modrinth or CurseForge modpacks")
+
+                Button {
                     viewModel.isPresentingImportPicker = true
                 } label: {
                     Label("Import", systemImage: "square.and.arrow.down")
                 }
-                .help("Import a .blocksmith.zip instance archive")
+                .help("Import a .mrpack, CurseForge, Prism/MultiMC, or .blocksmith.zip archive")
 
                 Button {
                     viewModel.isPresentingNewInstanceSheet = true
@@ -185,9 +249,12 @@ struct LibraryView: View {
                 }
             )
         }
+        .sheet(isPresented: $viewModel.isPresentingModpackBrowser) {
+            ModpackBrowserSheet(viewModel: viewModel)
+        }
         .fileImporter(
             isPresented: $viewModel.isPresentingImportPicker,
-            allowedContentTypes: [.zip],
+            allowedContentTypes: [.zip, UTType(filenameExtension: "mrpack") ?? .data],
             allowsMultipleSelection: false
         ) { result in
             switch result {
@@ -198,7 +265,35 @@ struct LibraryView: View {
                     defer {
                         if accessed { url.stopAccessingSecurityScopedResource() }
                     }
-                    _ = await viewModel.importInstance(from: url)
+                    _ = await viewModel.importArchiveOrModpack(from: url)
+                }
+            case .failure(let error):
+                viewModel.errorMessage = error.localizedDescription
+            }
+        }
+        .fileImporter(
+            isPresented: Binding(
+                get: { viewModel.instancePendingMrpackExport != nil },
+                set: { if !$0 { viewModel.instancePendingMrpackExport = nil } }
+            ),
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
+        ) { result in
+            guard let instance = viewModel.instancePendingMrpackExport else { return }
+            viewModel.instancePendingMrpackExport = nil
+            switch result {
+            case .success(let urls):
+                guard let folderURL = urls.first else { return }
+                let destinationURL = folderURL.appendingPathComponent(
+                    viewModel.suggestedMrpackFileName(for: instance),
+                    isDirectory: false
+                )
+                Task {
+                    let accessed = folderURL.startAccessingSecurityScopedResource()
+                    defer {
+                        if accessed { folderURL.stopAccessingSecurityScopedResource() }
+                    }
+                    _ = await viewModel.exportInstanceAsMrpack(instance, to: destinationURL)
                 }
             case .failure(let error):
                 viewModel.errorMessage = error.localizedDescription
@@ -288,11 +383,22 @@ struct LibraryView: View {
         if !viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             ContentUnavailableView.search(text: viewModel.searchText)
         } else if section == .libraryModpacks {
-            ContentUnavailableView(
-                "No Modpacks Yet",
-                systemImage: "shippingbox",
-                description: Text("Modrinth, CurseForge, and Prism modpack importing arrives in Milestone 10.")
-            )
+            ContentUnavailableView {
+                Label("No Modpacks Yet", systemImage: "shippingbox")
+            } description: {
+                Text("Browse Modrinth or CurseForge modpacks, or drop a .mrpack, CurseForge, or Prism/MultiMC archive here.")
+            } actions: {
+                HStack(spacing: BlocksmithSpacing.sm) {
+                    Button("Browse Modpacks") {
+                        viewModel.isPresentingModpackBrowser = true
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button("Import Archive…") {
+                        viewModel.isPresentingImportPicker = true
+                    }
+                }
+            }
         } else {
             ContentUnavailableView {
                 Label("No Instances", systemImage: "cube.transparent")
