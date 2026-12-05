@@ -7,6 +7,9 @@ public enum DownloadArtifactCategory: String, Codable, Sendable, Equatable, Case
     case native
     case asset
     case metadata
+    case mod
+    case resourcePack
+    case shaderPack
 }
 
 /// Request describing a single file to download, verify, and cache atomically.
@@ -18,6 +21,7 @@ public struct DownloadRequest: Sendable, Equatable, Identifiable {
     public let url: URL
     public let destinationURL: URL
     public let expectedSHA1: String?
+    public let expectedSHA512: String?
     public let expectedSize: Int?
 
     public init(
@@ -28,6 +32,7 @@ public struct DownloadRequest: Sendable, Equatable, Identifiable {
         url: URL,
         destinationURL: URL,
         expectedSHA1: String? = nil,
+        expectedSHA512: String? = nil,
         expectedSize: Int? = nil
     ) {
         self.id = id
@@ -37,6 +42,7 @@ public struct DownloadRequest: Sendable, Equatable, Identifiable {
         self.url = url
         self.destinationURL = destinationURL
         self.expectedSHA1 = expectedSHA1?.lowercased()
+        self.expectedSHA512 = expectedSHA512?.lowercased()
         self.expectedSize = expectedSize
     }
 }
