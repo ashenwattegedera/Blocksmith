@@ -10,6 +10,7 @@ public enum DownloadArtifactCategory: String, Codable, Sendable, Equatable, Case
     case mod
     case resourcePack
     case shaderPack
+    case modpack
 }
 
 /// Request describing a single file to download, verify, and cache atomically.
