@@ -121,6 +121,7 @@ public final class InstanceCoordinator: InstanceCoordinating, Sendable {
             gameArguments: source.gameArguments,
             relativeGameDirectory: source.relativeGameDirectory,
             iconName: source.iconName,
+            modpack: source.modpack,
             createdAt: Date(),
             lastPlayedAt: nil
         )
