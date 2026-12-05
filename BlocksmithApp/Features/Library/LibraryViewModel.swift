@@ -70,17 +70,20 @@ final class LibraryViewModel {
     private let launchCoordinator: LaunchCoordinating?
     private let settingsCoordinator: SettingsCoordinating?
     private let modLoaderCoordinator: ModLoaderCoordinating?
+    private let modCoordinator: ModCoordinating?
 
     init(
         instanceCoordinator: InstanceCoordinating,
         launchCoordinator: LaunchCoordinating? = nil,
         settingsCoordinator: SettingsCoordinating? = nil,
-        modLoaderCoordinator: ModLoaderCoordinating? = nil
+        modLoaderCoordinator: ModLoaderCoordinating? = nil,
+        modCoordinator: ModCoordinating? = nil
     ) {
         self.instanceCoordinator = instanceCoordinator
         self.launchCoordinator = launchCoordinator
         self.settingsCoordinator = settingsCoordinator
         self.modLoaderCoordinator = modLoaderCoordinator
+        self.modCoordinator = modCoordinator
     }
 
     var selectedInstance: MinecraftInstance? {
@@ -294,6 +297,7 @@ final class LibraryViewModel {
             instanceCoordinator: instanceCoordinator,
             launchCoordinator: launchCoordinator,
             modLoaderCoordinator: modLoaderCoordinator,
+            modCoordinator: modCoordinator,
             onSaved: { [weak self] in
                 await self?.loadInstances()
             }

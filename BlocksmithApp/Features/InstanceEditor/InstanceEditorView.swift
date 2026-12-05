@@ -61,6 +61,8 @@ struct InstanceEditorView: View {
         switch tab {
         case .general:
             GeneralSettingsView(viewModel: viewModel)
+        case .content:
+            ContentManagementView(viewModel: viewModel)
         case .java:
             JavaSettingsView(viewModel: viewModel)
         case .memory:
