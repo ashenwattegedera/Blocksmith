@@ -16,8 +16,6 @@ Apple Silicon first, built around macOS interface conventions, strict module bou
 
 </div>
 
-> **Naming note:** The GitHub repository is named `BlackSmith` (`ashenwattegedera/BlackSmith`), while the macOS application, Swift package, targets, and storage directories use **Blocksmith** (`Blocksmith.app`, `BlocksmithCore`, `~/Library/Application Support/Blocksmith/`).
-
 ---
 
 ## Project Status
@@ -138,7 +136,7 @@ Or open `Blocksmith.xcodeproj` in Xcode, select the **Blocksmith** scheme (`My M
 ## Repository Structure
 
 ```text
-BlackSmith/
+Blocksmith/
 ├── Blocksmith.xcodeproj/               # macOS Xcode project & BlocksmithAppTests target
 ├── BlocksmithApp/                      # SwiftUI macOS application & composition root
 │   ├── AppIcon.icon/                   # Dynamic macOS Icon Composer bundle
