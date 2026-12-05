@@ -6,11 +6,15 @@ struct InstanceList: View {
     let instances: [MinecraftInstance]
     @Binding var selectedInstanceID: UUID?
     var runningInstanceIDs: Set<UUID> = []
+    var updateAvailableInstanceIDs: Set<UUID> = []
     let onPlay: (MinecraftInstance) -> Void
     var onInstall: (MinecraftInstance) -> Void = { _ in }
     let onEdit: (MinecraftInstance) -> Void
     var onClone: (MinecraftInstance) -> Void = { _ in }
     var onExport: (MinecraftInstance) -> Void = { _ in }
+    var onExportMrpack: (MinecraftInstance) -> Void = { _ in }
+    var onCheckModpackUpdate: (MinecraftInstance) -> Void = { _ in }
+    var onUpdateModpack: (MinecraftInstance) -> Void = { _ in }
     let onOpenFolder: (MinecraftInstance) -> Void
     let onRequestDelete: (MinecraftInstance) -> Void
 
@@ -40,6 +44,10 @@ struct InstanceList: View {
 
                             if runningInstanceIDs.contains(instance.id) {
                                 StatusBadge(text: "Running", tint: .green)
+                            } else if updateAvailableInstanceIDs.contains(instance.id) {
+                                StatusBadge(text: "Update", tint: .orange)
+                            } else if instance.isModpack {
+                                StatusBadge(text: "Modpack", tint: .purple)
                             }
 
                             StatusBadge(
@@ -80,6 +88,11 @@ struct InstanceList: View {
                         onEdit: { onEdit(instance) },
                         onClone: { onClone(instance) },
                         onExport: { onExport(instance) },
+                        onExportMrpack: { onExportMrpack(instance) },
+                        isModpack: instance.isModpack,
+                        hasAvailableUpdate: updateAvailableInstanceIDs.contains(instance.id),
+                        onCheckModpackUpdate: { onCheckModpackUpdate(instance) },
+                        onUpdateModpack: { onUpdateModpack(instance) },
                         onOpenFolder: { onOpenFolder(instance) },
                         onRequestDelete: { onRequestDelete(instance) }
                     )
