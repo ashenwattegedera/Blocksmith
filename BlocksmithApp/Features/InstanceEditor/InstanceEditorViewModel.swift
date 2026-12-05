@@ -6,6 +6,7 @@ import BlocksmithApplication
 /// Tab identifiers for the `InstanceEditorView` inspector.
 enum InstanceEditorTab: String, CaseIterable, Sendable, Identifiable {
     case general
+    case content
     case java
     case memory
     case arguments
@@ -16,6 +17,7 @@ enum InstanceEditorTab: String, CaseIterable, Sendable, Identifiable {
     var title: String {
         switch self {
         case .general: "General"
+        case .content: "Content"
         case .java: "Java"
         case .memory: "Memory"
         case .arguments: "Arguments"
@@ -26,6 +28,7 @@ enum InstanceEditorTab: String, CaseIterable, Sendable, Identifiable {
     var systemImage: String {
         switch self {
         case .general: "info.circle"
+        case .content: "puzzlepiece.extension"
         case .java: "cup.and.saucer"
         case .memory: "memorychip"
         case .arguments: "terminal"
@@ -61,11 +64,17 @@ final class InstanceEditorViewModel {
     private(set) var availableLoaderVersions: [LoaderVersion] = []
     private(set) var isLoadingLoaderVersions = false
     private(set) var loaderVersionNote: String?
+    var selectedContentKind: ContentKind = .mod
+    private(set) var installedContent: [InstalledContentItem] = []
+    private(set) var isLoadingContent = false
+    private(set) var isCheckingContentUpdates = false
+    var contentStatusMessage: String?
     var errorMessage: String?
 
     private let instanceCoordinator: InstanceCoordinating
     private let launchCoordinator: LaunchCoordinating?
     private let modLoaderCoordinator: ModLoaderCoordinating?
+    private let modCoordinator: ModCoordinating?
     private let onSaved: @MainActor () async -> Void
 
     init(
@@ -73,12 +82,14 @@ final class InstanceEditorViewModel {
         instanceCoordinator: InstanceCoordinating,
         launchCoordinator: LaunchCoordinating? = nil,
         modLoaderCoordinator: ModLoaderCoordinating? = nil,
+        modCoordinator: ModCoordinating? = nil,
         onSaved: @escaping @MainActor () async -> Void = {}
     ) {
         self.originalInstance = instance
         self.instanceCoordinator = instanceCoordinator
         self.launchCoordinator = launchCoordinator
         self.modLoaderCoordinator = modLoaderCoordinator
+        self.modCoordinator = modCoordinator
         self.resolvedGameDirectoryURL = instanceCoordinator.gameDirectoryURL(for: instance)
         self.onSaved = onSaved
 
@@ -231,6 +242,85 @@ final class InstanceEditorViewModel {
         } catch {
             availableLoaderVersions = []
             loaderVersionNote = error.localizedDescription
+        }
+    }
+
+    func loadInstalledContent() async {
+        guard let modCoordinator else {
+            installedContent = []
+            return
+        }
+        isLoadingContent = true
+        defer { isLoadingContent = false }
+
+        do {
+            installedContent = try await modCoordinator.listInstalledContent(
+                for: originalInstance,
+                kind: selectedContentKind
+            )
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func toggleContent(_ item: InstalledContentItem, enabled: Bool) async {
+        guard let modCoordinator else { return }
+        do {
+            let updated = try await modCoordinator.toggleEnabled(item, enabled: enabled, in: originalInstance)
+            if let index = installedContent.firstIndex(where: { $0.id == item.id }) {
+                installedContent[index] = updated
+            }
+            contentStatusMessage = "\(enabled ? "Enabled" : "Disabled") \(updated.displayName)."
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func removeContent(_ item: InstalledContentItem) async {
+        guard let modCoordinator else { return }
+        do {
+            try await modCoordinator.remove(item, from: originalInstance)
+            installedContent.removeAll { $0.id == item.id }
+            contentStatusMessage = "Removed \(item.displayName)."
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func checkForContentUpdates() async {
+        guard let modCoordinator else { return }
+        isCheckingContentUpdates = true
+        defer { isCheckingContentUpdates = false }
+        do {
+            let updated = try await modCoordinator.checkForUpdates(
+                for: originalInstance,
+                kind: selectedContentKind
+            )
+            installedContent = updated
+            let count = updated.filter { $0.availableUpdate != nil }.count
+            contentStatusMessage = count == 0
+                ? "All \(selectedContentKind.displayName.lowercased()) are up to date."
+                : "Found \(count) update(s)."
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func updateContent(_ item: InstalledContentItem) async {
+        guard let modCoordinator, let version = item.availableUpdate else { return }
+        do {
+            let updated = try await modCoordinator.update(item, to: version, in: originalInstance)
+            if let index = installedContent.firstIndex(where: { $0.id == item.id }) {
+                installedContent[index] = updated
+            }
+            contentStatusMessage = "Updated \(updated.displayName) to \(version.versionNumber)."
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 

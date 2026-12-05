@@ -8,6 +8,7 @@ struct RootView: View {
     @State private var downloadsViewModel: DownloadsViewModel
     @State private var consoleViewModel: ConsoleViewModel
     @State private var accountsViewModel: AccountsViewModel
+    @State private var modsViewModel: ModsViewModel
     private let installationCoordinator: InstallationCoordinating
     private let settingsCoordinator: SettingsCoordinating
 
@@ -19,6 +20,7 @@ struct RootView: View {
         _downloadsViewModel = State(initialValue: dependencies.makeDownloadsViewModel())
         _consoleViewModel = State(initialValue: dependencies.makeConsoleViewModel())
         _accountsViewModel = State(initialValue: dependencies.makeAccountsViewModel())
+        _modsViewModel = State(initialValue: dependencies.makeModsViewModel())
     }
 
     var body: some View {
@@ -81,11 +83,7 @@ struct RootView: View {
         case .accounts:
             AccountsView(viewModel: accountsViewModel)
         case .mods:
-            FeaturePlaceholderView(
-                title: "Mods",
-                systemImage: "wand.and.stars",
-                description: "Modrinth and CurseForge mod management arrives in Milestone 9."
-            )
+            ModsView(viewModel: modsViewModel)
         }
     }
 }

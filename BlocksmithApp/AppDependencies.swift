@@ -14,6 +14,7 @@ final class AppDependencies {
     let launchCoordinator: LaunchCoordinating
     let accountCoordinator: AccountCoordinating
     let modLoaderCoordinator: ModLoaderCoordinating
+    let modCoordinator: ModCoordinating
     let logger: AppLogging
 
     init(storagePaths: StoragePaths = .defaultApplicationSupport()) {
@@ -67,10 +68,22 @@ final class AppDependencies {
             registry: loaderRegistry,
             logger: logger
         )
+        let modProviderRegistry = ModProviderRegistry(providers: [
+            ModrinthAPIClient(httpClient: httpClient, logger: logger),
+            CurseForgeAPIClient(httpClient: httpClient, configuration: .fromEnvironment(), logger: logger),
+        ])
+        let contentRepository = FileInstanceContentRepository(paths: storagePaths)
+        let modCoordinator = ModCoordinator(
+            providerRegistry: modProviderRegistry,
+            contentRepository: contentRepository,
+            downloader: downloader,
+            logger: logger
+        )
 
         self.logger = logger
         self.accountCoordinator = accountCoordinator
         self.modLoaderCoordinator = modLoaderCoordinator
+        self.modCoordinator = modCoordinator
         self.instanceCoordinator = InstanceCoordinator(
             repository: instanceRepository,
             settingsRepository: settingsRepository,
@@ -111,7 +124,8 @@ final class AppDependencies {
             instanceCoordinator: instanceCoordinator,
             launchCoordinator: launchCoordinator,
             settingsCoordinator: settingsCoordinator,
-            modLoaderCoordinator: modLoaderCoordinator
+            modLoaderCoordinator: modLoaderCoordinator,
+            modCoordinator: modCoordinator
         )
     }
 
@@ -124,6 +138,7 @@ final class AppDependencies {
             instanceCoordinator: instanceCoordinator,
             launchCoordinator: launchCoordinator,
             modLoaderCoordinator: modLoaderCoordinator,
+            modCoordinator: modCoordinator,
             onSaved: onSaved
         )
     }
@@ -145,5 +160,12 @@ final class AppDependencies {
 
     func makeAccountsViewModel() -> AccountsViewModel {
         AccountsViewModel(accountCoordinator: accountCoordinator)
+    }
+
+    func makeModsViewModel() -> ModsViewModel {
+        ModsViewModel(
+            instanceCoordinator: instanceCoordinator,
+            modCoordinator: modCoordinator
+        )
     }
 }
