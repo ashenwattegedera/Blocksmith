@@ -61,6 +61,7 @@
 		B40000200000000000000004 /* SettingsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000004 /* SettingsViewModelTests.swift */; };
 		B40000200000000000000005 /* AccountsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000005 /* AccountsViewModelTests.swift */; };
 		B40000200000000000000006 /* ModsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000006 /* ModsViewModelTests.swift */; };
+		B40000200000000000000007 /* ModpackLibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000100000000000000007 /* ModpackLibraryViewModelTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -125,6 +126,7 @@
 		B40000100000000000000004 /* SettingsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModelTests.swift; sourceTree = "<group>"; };
 		B40000100000000000000005 /* AccountsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsViewModelTests.swift; sourceTree = "<group>"; };
 		B40000100000000000000006 /* ModsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModsViewModelTests.swift; sourceTree = "<group>"; };
+		B40000100000000000000007 /* ModpackLibraryViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModpackLibraryViewModelTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -307,6 +309,7 @@
 				B40000100000000000000004 /* SettingsViewModelTests.swift */,
 				B40000100000000000000005 /* AccountsViewModelTests.swift */,
 				B40000100000000000000006 /* ModsViewModelTests.swift */,
+				B40000100000000000000007 /* ModpackLibraryViewModelTests.swift */,
 			);
 			path = BlocksmithAppTests;
 			sourceTree = "<group>";
@@ -477,6 +480,7 @@
 				B40000200000000000000004 /* SettingsViewModelTests.swift in Sources */,
 				B40000200000000000000005 /* AccountsViewModelTests.swift in Sources */,
 				B40000200000000000000006 /* ModsViewModelTests.swift in Sources */,
+				B40000200000000000000007 /* ModpackLibraryViewModelTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
