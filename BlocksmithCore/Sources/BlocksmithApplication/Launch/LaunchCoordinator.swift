@@ -47,6 +47,21 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
         var instance = try await instanceRepository.loadInstance(id: instanceID)
         try instance.validate()
 
+        let effectivePlayer: LaunchPlayerProfile
+        if let player {
+            effectivePlayer = player
+        } else if let authenticatedPlayer = try await activeAccountProvider?.activeLaunchPlayerProfile() {
+            effectivePlayer = authenticatedPlayer
+        } else {
+            throw LaunchError.authenticationRequired
+        }
+
+        guard !effectivePlayer.playerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !effectivePlayer.uuid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !effectivePlayer.accessToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw LaunchError.authenticationRequired
+        }
+
         let resolvedVersion: ResolvedMinecraftVersion
         if let loader = instance.loader, loader.isModded {
             guard let loaderProfile = try await launchFilesystem.loadLoaderProfile(for: instance.id) else {
@@ -84,15 +99,6 @@ public final class LaunchCoordinator: LaunchCoordinating, Sendable {
             nativesDirectoryURL: nativesDirectoryURL,
             logsDirectoryURL: logsDirectoryURL
         )
-
-        let effectivePlayer: LaunchPlayerProfile
-        if let player {
-            effectivePlayer = player
-        } else if let authenticatedPlayer = try await activeAccountProvider?.activeLaunchPlayerProfile() {
-            effectivePlayer = authenticatedPlayer
-        } else {
-            effectivePlayer = .offlinePlaceholder()
-        }
 
         let nativeExtractions = try collectNativeExtractions(for: resolvedVersion)
         if !nativeExtractions.isEmpty {

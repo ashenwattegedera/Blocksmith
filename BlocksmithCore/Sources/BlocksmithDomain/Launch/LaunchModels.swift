@@ -11,7 +11,7 @@ public struct WindowResolution: Sendable, Equatable {
     }
 }
 
-/// Authenticated or offline player identity fields substituted into Minecraft game arguments.
+/// Authenticated Microsoft / Minecraft player identity fields substituted into Minecraft game arguments.
 public struct LaunchPlayerProfile: Sendable, Equatable {
     public let playerName: String
     public let uuid: String
@@ -34,18 +34,6 @@ public struct LaunchPlayerProfile: Sendable, Equatable {
         self.userType = userType
         self.xuid = xuid
         self.clientID = clientID
-    }
-
-    /// Deterministic offline placeholder profile used prior to M7 Microsoft OAuth integration.
-    public static func offlinePlaceholder(playerName: String = "Player") -> LaunchPlayerProfile {
-        LaunchPlayerProfile(
-            playerName: playerName,
-            uuid: "00000000000000000000000000000000",
-            accessToken: "0",
-            userType: "legacy",
-            xuid: "0",
-            clientID: "blocksmith"
-        )
     }
 }
 
@@ -70,7 +58,7 @@ public struct LaunchContext: Sendable, Equatable {
         instance: MinecraftInstance,
         resolvedVersion: ResolvedMinecraftVersion,
         javaRuntime: JavaRuntime,
-        player: LaunchPlayerProfile = .offlinePlaceholder(),
+        player: LaunchPlayerProfile,
         gameDirectoryURL: URL,
         assetsRootURL: URL,
         librariesRootURL: URL,

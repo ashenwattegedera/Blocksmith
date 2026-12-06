@@ -89,7 +89,14 @@ final class LaunchPipelineIntegrationTests: XCTestCase {
             logger: logger
         )
 
-        let eventStream = try await launchCoordinator.launch(instanceID: instance.id)
+        let testPlayer = LaunchPlayerProfile(
+            playerName: "TestSteve",
+            uuid: "069a79f444e94726a5befca90e38aaf5",
+            accessToken: "test-mc-access-token",
+            userType: "msa",
+            xuid: "2535412345678901"
+        )
+        let eventStream = try await launchCoordinator.launch(instanceID: instance.id, player: testPlayer)
 
         var sawStart = false
         var stdoutLines: [String] = []
