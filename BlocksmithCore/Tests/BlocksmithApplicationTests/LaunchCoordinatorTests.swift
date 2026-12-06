@@ -26,7 +26,7 @@ final class LaunchCoordinatorTests: XCTestCase {
             logger: LaunchSilentLogger()
         )
 
-        let stream = try await coordinator.launch(instanceID: instance.id)
+        let stream = try await coordinator.launch(instanceID: instance.id, player: Self.testPlayer)
         var events: [ProcessEvent] = []
         for await event in stream {
             events.append(event)
@@ -63,7 +63,7 @@ final class LaunchCoordinatorTests: XCTestCase {
         )
 
         do {
-            _ = try await coordinatorMissingClient.launch(instanceID: instance.id)
+            _ = try await coordinatorMissingClient.launch(instanceID: instance.id, player: Self.testPlayer)
             XCTFail("Expected missingClientJAR")
         } catch let error as LaunchError {
             XCTAssertEqual(error, .missingClientJAR(path: "/tmp/store/versions/1.21.4/1.21.4.jar"))
@@ -84,7 +84,7 @@ final class LaunchCoordinatorTests: XCTestCase {
         )
 
         do {
-            _ = try await coordinatorMissingLibrary.launch(instanceID: instance.id)
+            _ = try await coordinatorMissingLibrary.launch(instanceID: instance.id, player: Self.testPlayer)
             XCTFail("Expected missingLibrary")
         } catch let error as LaunchError {
             XCTAssertEqual(error, .missingLibrary(path: "/tmp/store/libraries/com/example/lib/1.0/lib-1.0.jar"))
@@ -172,7 +172,7 @@ final class LaunchCoordinatorTests: XCTestCase {
             logger: LaunchSilentLogger()
         )
 
-        _ = try await coordinator.launch(instanceID: instance.id)
+        _ = try await coordinator.launch(instanceID: instance.id, player: Self.testPlayer)
 
         let recordedCommand = await processManager.lastCommand
         let command = try XCTUnwrap(recordedCommand)
@@ -189,7 +189,62 @@ final class LaunchCoordinatorTests: XCTestCase {
         XCTAssertEqual(recordedExtractions.first?.excludes, ["META-INF/"])
     }
 
+    func testLaunchRejectsUnauthenticatedLaunchWhenNoActiveAccountExists() async throws {
+        let instance = MinecraftInstance(name: "Auth Guard 1.21.4", gameVersion: "1.21.4")
+        let processManager = MockJavaProcessManager()
+        let existingPaths: Set<String> = [
+            "/tmp/store/libraries/com/example/lib/1.0/lib-1.0.jar",
+            "/tmp/store/versions/1.21.4/1.21.4.jar",
+        ]
+
+        // 1. Nil account provider / unsigned-in state must throw LaunchError.authenticationRequired.
+        let unauthenticatedCoordinator = LaunchCoordinator(
+            instanceRepository: MockLaunchInstanceRepository(initial: [instance]),
+            settingsRepository: MockLaunchSettingsRepository(settings: .default),
+            versionResolver: MockLaunchVersionResolver(resolved: makeResolvedVersion()),
+            javaResolver: MockJavaResolver(runtime: makeRuntime()),
+            artifactPaths: MockArtifactPaths(rootPath: "/tmp/store"),
+            launchFilesystem: MockLaunchFilesystem(rootPath: "/tmp/store", existingPaths: existingPaths),
+            processManager: processManager,
+            activeAccountProvider: StubNilAccountProvider(),
+            logger: LaunchSilentLogger()
+        )
+
+        do {
+            _ = try await unauthenticatedCoordinator.launch(instanceID: instance.id)
+            XCTFail("Expected LaunchError.authenticationRequired")
+        } catch let error as LaunchError {
+            XCTAssertEqual(error, .authenticationRequired)
+        }
+        let startedAfterNil = await processManager.lastCommand
+        XCTAssertNil(startedAfterNil)
+
+        // 2. Empty accessToken must also be rejected cleanly.
+        let emptyTokenPlayer = LaunchPlayerProfile(
+            playerName: "InvalidPlayer",
+            uuid: "069a79f444e94726a5befca90e38aaf5",
+            accessToken: "   ",
+            userType: "msa"
+        )
+        do {
+            _ = try await unauthenticatedCoordinator.launch(instanceID: instance.id, player: emptyTokenPlayer)
+            XCTFail("Expected LaunchError.authenticationRequired for blank access token")
+        } catch let error as LaunchError {
+            XCTAssertEqual(error, .authenticationRequired)
+        }
+        let startedAfterBlankToken = await processManager.lastCommand
+        XCTAssertNil(startedAfterBlankToken)
+    }
+
     // MARK: - Helpers
+
+    private static let testPlayer = LaunchPlayerProfile(
+        playerName: "TestSteve",
+        uuid: "069a79f444e94726a5befca90e38aaf5",
+        accessToken: "test-mc-access-token",
+        userType: "msa",
+        xuid: "2535412345678901"
+    )
 
     private func makeResolvedVersion() -> ResolvedMinecraftVersion {
         let libCoord = try! MavenCoordinate(rawValue: "com.example:lib:1.0")
@@ -410,4 +465,8 @@ private struct LaunchSilentLogger: AppLogging {
     func info(_ message: String, category: LogCategory) {}
     func warning(_ message: String, category: LogCategory) {}
     func error(_ message: String, category: LogCategory) {}
+}
+
+private struct StubNilAccountProvider: ActiveAccountProviding {
+    func activeLaunchPlayerProfile() async throws -> LaunchPlayerProfile? { nil }
 }

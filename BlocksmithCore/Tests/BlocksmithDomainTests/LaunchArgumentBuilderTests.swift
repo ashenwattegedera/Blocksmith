@@ -169,6 +169,12 @@ final class LaunchArgumentBuilderTests: XCTestCase {
             instance: instance,
             resolvedVersion: resolved,
             javaRuntime: runtime,
+            player: LaunchPlayerProfile(
+                playerName: "LegacyTester",
+                uuid: "1234567890abcdef1234567890abcdef",
+                accessToken: "legacy-test-token",
+                userType: "msa"
+            ),
             gameDirectoryURL: URL(fileURLWithPath: "/tmp/legacy/game"),
             assetsRootURL: URL(fileURLWithPath: "/tmp/legacy/assets"),
             librariesRootURL: URL(fileURLWithPath: "/tmp/legacy/libraries"),

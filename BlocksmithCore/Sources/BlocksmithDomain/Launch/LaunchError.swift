@@ -4,6 +4,7 @@ import Foundation
 public enum LaunchError: Error, LocalizedError, Sendable, Equatable {
     case instanceAlreadyRunning(UUID)
     case instanceNotRunning(UUID)
+    case authenticationRequired
     case missingClientJAR(path: String)
     case missingLibrary(path: String)
     case missingMainClass(versionID: String)
@@ -17,6 +18,8 @@ public enum LaunchError: Error, LocalizedError, Sendable, Equatable {
             return "Instance \(id.uuidString) is already running."
         case .instanceNotRunning(let id):
             return "Instance \(id.uuidString) is not currently running."
+        case .authenticationRequired:
+            return "Sign in with a Microsoft account that owns Minecraft: Java Edition before launching."
         case .missingClientJAR(let path):
             return "Minecraft client JAR is missing at \"\(path)\". Run Install / Verify Files first."
         case .missingLibrary(let path):

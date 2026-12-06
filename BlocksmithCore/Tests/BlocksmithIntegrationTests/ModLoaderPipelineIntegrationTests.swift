@@ -188,7 +188,14 @@ final class ModLoaderPipelineIntegrationTests: XCTestCase {
             logger: logger
         )
 
-        let stream = try await launchCoordinator.launch(instanceID: instance.id)
+        let testPlayer = LaunchPlayerProfile(
+            playerName: "TestSteve",
+            uuid: "069a79f444e94726a5befca90e38aaf5",
+            accessToken: "test-mc-access-token",
+            userType: "msa",
+            xuid: "2535412345678901"
+        )
+        let stream = try await launchCoordinator.launch(instanceID: instance.id, player: testPlayer)
         var stdoutLines: [String] = []
         var exitCode: Int32?
         for await event in stream {
