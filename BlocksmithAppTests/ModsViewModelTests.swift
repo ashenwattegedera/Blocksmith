@@ -105,6 +105,108 @@ final class ModsViewModelTests: XCTestCase {
         await viewModel.search()
         XCTAssertEqual(viewModel.errorMessage, ModError.curseForgeAPIKeyMissing.localizedDescription)
     }
+
+    func testInstalledFilterAndSearchScopeChange() async {
+        let fabric = MinecraftInstance(
+            name: "Fabric 1.21.4",
+            gameVersion: "1.21.4",
+            loader: LoaderConfiguration(type: .fabric, version: "0.16.9")
+        )
+        let vanilla = MinecraftInstance(name: "Vanilla 1.21.4", gameVersion: "1.21.4")
+
+        let irisItem = InstalledContentItem(
+            kind: .mod,
+            filename: "iris-mc1.21.4.jar",
+            isEnabled: true,
+            fileSizeBytes: 2048,
+            record: InstalledContentRecord(
+                kind: .mod,
+                baseFilename: "iris-mc1.21.4.jar",
+                provider: .modrinth,
+                projectID: "iris",
+                projectName: "Iris Shaders",
+                versionID: "v1",
+                versionNumber: "1.8.0"
+            )
+        )
+        let sodiumItem = InstalledContentItem(
+            kind: .mod,
+            filename: "sodium-fabric.jar",
+            isEnabled: true,
+            fileSizeBytes: 4096,
+            record: InstalledContentRecord(
+                kind: .mod,
+                baseFilename: "sodium-fabric.jar",
+                provider: .modrinth,
+                projectID: "sodium",
+                projectName: "Sodium",
+                versionID: "v1",
+                versionNumber: "0.6.0"
+            )
+        )
+        let searchResult = ModSearchResult(
+            provider: .modrinth,
+            projectID: "iris",
+            slug: "iris",
+            title: "Iris Shaders",
+            summary: "Modern shaders mod",
+            author: "coderbot",
+            kind: .mod
+        )
+
+        let modCoordinator = MockModsCoordinator(
+            searchResults: [searchResult],
+            installed: [irisItem, sodiumItem]
+        )
+        let viewModel = ModsViewModel(
+            instanceCoordinator: ModsTestInstanceCoordinator(initial: [fabric, vanilla]),
+            modCoordinator: modCoordinator
+        )
+
+        await viewModel.loadInstances()
+        XCTAssertEqual(viewModel.filteredInstalledItems.count, 2)
+
+        viewModel.installedFilterQuery = "   "
+        XCTAssertEqual(viewModel.filteredInstalledItems.count, 2)
+
+        // Matches displayName case-insensitively
+        viewModel.installedFilterQuery = "SHADER"
+        XCTAssertEqual(viewModel.filteredInstalledItems.map(\.baseFilename), ["iris-mc1.21.4.jar"])
+
+        // Matches filename case-insensitively
+        viewModel.installedFilterQuery = "FABRIC"
+        XCTAssertEqual(viewModel.filteredInstalledItems.map(\.baseFilename), ["sodium-fabric.jar"])
+
+        // Switching instance clears installedFilterQuery
+        await viewModel.selectInstance(vanilla.id)
+        XCTAssertEqual(viewModel.installedFilterQuery, "")
+        await viewModel.selectInstance(fabric.id)
+
+        // Search and then clear stale results when query is empty
+        viewModel.searchQuery = "iris"
+        await viewModel.search()
+        XCTAssertEqual(viewModel.searchResults.count, 1)
+
+        viewModel.searchQuery = "  "
+        await viewModel.handleSearchScopeChanged()
+        XCTAssertTrue(viewModel.searchResults.isEmpty)
+
+        // Non-empty query re-runs search when scope changes on a configured provider
+        viewModel.searchQuery = "iris"
+        viewModel.selectedKind = .shaderPack
+        await viewModel.handleSearchScopeChanged()
+        let recorded = await modCoordinator.searchCallCount
+        XCTAssertEqual(recorded, 2)
+        XCTAssertEqual(viewModel.searchResults.count, 1)
+
+        // Unconfigured provider clears stale results without triggering search
+        viewModel.selectedProvider = .curseforge
+        await viewModel.handleSearchScopeChanged()
+        let recordedAfterUnconfigured = await modCoordinator.searchCallCount
+        XCTAssertEqual(recordedAfterUnconfigured, 2)
+        XCTAssertTrue(viewModel.searchResults.isEmpty)
+        XCTAssertNil(viewModel.errorMessage)
+    }
 }
 
 private actor MockModsCoordinator: ModCoordinating {
@@ -113,6 +215,7 @@ private actor MockModsCoordinator: ModCoordinating {
     private var installedStorage: [InstalledContentItem]
     private var updateVersion: ModProjectVersion?
     private var forcedError: ModError?
+    private(set) var searchCallCount = 0
 
     init(
         searchResults: [ModSearchResult] = [],
@@ -133,6 +236,7 @@ private actor MockModsCoordinator: ModCoordinating {
     }
 
     func search(_ query: ModSearchQuery) async throws -> [ModSearchResult] {
+        searchCallCount += 1
         if let forcedError { throw forcedError }
         return cannedSearchResults
     }
