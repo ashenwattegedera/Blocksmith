@@ -22,7 +22,7 @@ Apple Silicon first, built around macOS interface conventions, strict module bou
 
 - **Current Phase:** Core launcher, authentication, mod loaders, mod management, and modpack ecosystem implemented (**M1–M10 Complete**)
 - **Next Milestone:** `M11 — Release Engineering` (Developer ID signing, `notarytool` notarization, `.dmg` packaging, release workflow)
-- **Verified Baseline:** **129 `BlocksmithCore` tests** (domain, infrastructure, application, integration) + **26 `BlocksmithAppTests`** passing with Swift 6 strict concurrency
+- **Verified Baseline:** **148 `BlocksmithCore` tests** (domain, infrastructure, application, integration) + **29 `BlocksmithAppTests`** passing with Swift 6 strict concurrency
 
 ---
 
@@ -80,7 +80,7 @@ flowchart TB
 | **Language** | Swift 6 (`strict concurrency` enabled everywhere) |
 | **UI Framework** | SwiftUI + Observation (`@Observable`, `@MainActor`) |
 | **Minimum OS** | macOS 14.0 Sonoma (`arm64` Apple Silicon first) |
-| **Security & Hashing** | macOS Keychain Services (`Security`), `CryptoKit` (SHA-1 & SHA-512), `ArchivePathValidator` Zip-slip/symlink inspection |
+| **Security & Hashing** | macOS Keychain Services (`Security`), `CryptoKit` (SHA-1 & SHA-512), `ArchivePathValidator` Zip-slip/symlink inspection and metadata path validation, Forge/NeoForge installer & processor checksum verification, `.mrpack` download host allowlist |
 | **Subprocess & Runtimes** | `Foundation.Process` with explicit argument arrays (`/usr/libexec/java_home`, `java`, `/usr/bin/zip`, `/usr/bin/unzip`) |
 | **External Dependencies** | **None** in v1 — Apple system frameworks only |
 
@@ -93,13 +93,18 @@ flowchart TB
 - **Toolchain:** Xcode 16+ / Swift 6 toolchain (verified on Swift 6 / Xcode 27.2)
 - **System Java (for launching Minecraft):** One or more JDKs installed (Java 8, 17, or 21+ discoverable via `/usr/libexec/java_home -V`)
 
-### Optional Provider Credentials
-Blocksmith works out of the box with Mojang, Fabric, Quilt, Forge, NeoForge, and Modrinth. To enable optional Microsoft OAuth sign-in and CurseForge catalog access via environment variables or `Info.plist`:
+### Provider Credentials
+Installing versions, loaders (Fabric, Quilt, Forge, NeoForge), and Modrinth content needs no credentials. **Launching Minecraft requires a signed-in Microsoft account**, and Microsoft sign-in requires an OAuth client ID that you supply. CurseForge browsing is optional and needs an API key.
 
-| Feature | Environment Variable | `Info.plist` Key |
-| --- | --- | --- |
-| Microsoft OAuth Client ID | `BLOCKSMITH_MS_CLIENT_ID` | `BlocksmithMicrosoftClientID` |
-| CurseForge Core v1 API Key | `BLOCKSMITH_CURSEFORGE_API_KEY` | `BlocksmithCurseForgeAPIKey` |
+| Feature | Required for | Environment Variable | `Info.plist` Key |
+| --- | --- | --- | --- |
+| Microsoft OAuth Client ID | Sign-in and launching | `BLOCKSMITH_MICROSOFT_CLIENT_ID` | `BlocksmithMicrosoftClientID` |
+| Microsoft OAuth Redirect URI (optional, defaults to `blocksmith://auth/callback`) | Sign-in | `BLOCKSMITH_MICROSOFT_REDIRECT_URI` | `BlocksmithMicrosoftRedirectURI` |
+| CurseForge Core v1 API Key | CurseForge mods and modpacks | `BLOCKSMITH_CURSEFORGE_API_KEY` | `BlocksmithCurseForgeAPIKey` |
+
+- **Client ID:** register a public client ("Mobile and desktop applications") in Microsoft Entra ID with the redirect URI above. Minecraft Services may also require your application to be approved before it can request Minecraft tokens.
+- **Environment variables** are read only when the app is started from Xcode (set them under *Product › Scheme › Edit Scheme › Run › Environment Variables*) or from a terminal. Apps opened from Finder do not inherit them, so release builds should use the `Info.plist` keys.
+- Values are read at app start; restart Blocksmith after changing them.
 
 ### Build & Run Tests
 

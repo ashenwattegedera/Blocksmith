@@ -81,6 +81,11 @@ Every edge case identified in [Architecture Specification §9](ARCHITECTURE.md#9
 | 7 | **Minecraft process crashes** | Spawn a child process printing to `stderr`, writing a sample file into `minecraft/crash-reports/`, and exiting with code `1`; verify Console stream captures output and exit event surfaces the crash report URL. |
 | 8 | **Delete instance while running** | Register an active process ID in `ProcessRegistry`, then call `InstanceCoordinator.deleteInstance(id:)`; verify deletion throws `InstanceError.instanceCurrentlyRunning` and leaves files intact. |
 | 9 | **Invalid mod loader metadata** | Feed malformed JSON / missing `mainClass` / missing `inheritsFrom` target into `FabricInstaller`; verify installation aborts cleanly before modifying `instance.json`. |
+| 10 | **Retry after a failed download** | Fail the first request for a destination (HTTP 404), then request it again or from a fallback mirror; verify `DownloadEngine` performs a fresh request instead of replaying the failure. |
+| 11 | **Tampered Forge installer or processor output** | Serve an installer whose `.sha1` does not match (or is missing), and a processor output with a wrong or missing file; verify `LoaderError.integrityCheckFailed` and that the installer is never extracted. |
+| 12 | **Malicious metadata paths** | Feed library/native `path` values with `..` or absolute prefixes, unsafe version IDs, and non-SHA-1 asset hashes; verify resolution fails with `MinecraftError.unsafeArtifactPath` or a decoding error. |
+| 13 | **Untrusted `.mrpack` download hosts** | Import packs whose files use non-allowlisted hosts, `http://`, `file://`, or no hashes; verify the manifest is rejected and disallowed mirrors are dropped. |
+| 14 | **Console switches to another instance** | Cancel the event consumer of a running process; verify its later output is still written to the log file and the instance is unregistered when it exits. |
 
 ---
 
