@@ -284,6 +284,66 @@ final class DownloadsViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorMessage)
     }
 
+    func testReplacedInstallationDoesNotResetTheNewRunWhenItFinishesCancelling() async throws {
+        let firstInstance = MinecraftInstance(name: "First 1.21.4", gameVersion: "1.21.4")
+        let secondInstance = MinecraftInstance(name: "Second 1.20.1", gameVersion: "1.20.1")
+        let secondRequestID = UUID()
+
+        let coordinator = MockInstallationCoordinator { instance, _, _ in
+            AsyncThrowingStream { continuation in
+                let isSecond = instance.id == secondInstance.id
+                continuation.yield(
+                    InstallationProgressEvent(
+                        instanceID: instance.id,
+                        stage: .downloadingArtifacts,
+                        completedFiles: 0,
+                        totalFiles: 1,
+                        currentFileEvent: DownloadBatchEvent(
+                            requestID: isSecond ? secondRequestID : UUID(),
+                            title: "\(instance.gameVersion).jar",
+                            subtitle: "Minecraft Client",
+                            category: .client,
+                            bytesReceived: 10,
+                            totalBytes: 1000,
+                            state: .downloading,
+                            completedCount: 0,
+                            totalCount: 1
+                        )
+                    )
+                )
+                let waitTask = Task {
+                    try await Task.sleep(nanoseconds: 5_000_000_000)
+                    continuation.finish()
+                }
+                continuation.onTermination = { _ in
+                    waitTask.cancel()
+                    // The cancelled run finishes slightly later, after the new run started.
+                    Task {
+                        try? await Task.sleep(nanoseconds: 20_000_000)
+                        continuation.finish(throwing: DownloadError.cancelled)
+                    }
+                }
+            }
+        }
+
+        let viewModel = DownloadsViewModel(installationCoordinator: coordinator)
+        viewModel.startInstallation(for: firstInstance)
+        await waitUntil { !viewModel.items.isEmpty }
+
+        viewModel.startInstallation(for: secondInstance)
+        await waitUntil { viewModel.items.first?.id == secondRequestID }
+        // Give the replaced run time to unwind.
+        try await Task.sleep(nanoseconds: 150_000_000)
+
+        XCTAssertTrue(viewModel.isInstalling)
+        XCTAssertEqual(viewModel.activeInstanceName, "Second 1.20.1")
+        XCTAssertEqual(viewModel.items.map(\.id), [secondRequestID])
+        XCTAssertEqual(viewModel.items.first?.status, .downloading)
+        XCTAssertNil(viewModel.errorMessage)
+
+        viewModel.cancelAll()
+    }
+
     private func waitUntil(condition: @MainActor () -> Bool) async {
         for _ in 0..<200 {
             if condition() {

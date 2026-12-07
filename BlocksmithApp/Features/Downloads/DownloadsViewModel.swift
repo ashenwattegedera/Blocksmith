@@ -35,6 +35,9 @@ final class DownloadsViewModel {
 
     private let installationCoordinator: InstallationCoordinating?
     private var activeInstallTask: Task<Void, Never>?
+    /// Identifies the current installation run. A run that was cancelled or replaced finishes
+    /// asynchronously and must not touch the state of the run that superseded it.
+    private var activeRunID: UUID?
     /// The instance of the most recent installation run, used to retry it.
     private var lastInstalledInstance: MinecraftInstance?
 
@@ -112,6 +115,7 @@ final class DownloadsViewModel {
     func cancelAll() {
         activeInstallTask?.cancel()
         activeInstallTask = nil
+        activeRunID = nil
         isInstalling = false
         for index in items.indices where items[index].status.isActive {
             items[index].status = .cancelled
@@ -140,33 +144,40 @@ final class DownloadsViewModel {
         errorMessage = nil
         isInstalling = true
 
+        let runID = UUID()
+        activeRunID = runID
         activeInstallTask = Task { [weak self] in
-            guard let self else { return }
             do {
                 for try await event in installationCoordinator.install(instance: instance) {
-                    if Task.isCancelled { break }
+                    guard let self, !Task.isCancelled, activeRunID == runID else { break }
                     currentStage = event.stage
                     if let fileEvent = event.currentFileEvent {
                         applyBatchEvent(fileEvent)
                     }
                 }
-                isInstalling = false
-                activeInstallTask = nil
+                self?.finishRun(runID, failure: nil)
             } catch is CancellationError {
-                markActiveItemsCancelled()
-                isInstalling = false
-                activeInstallTask = nil
+                self?.finishRun(runID, failure: nil, wasCancelled: true)
             } catch DownloadError.cancelled {
-                markActiveItemsCancelled()
-                isInstalling = false
-                activeInstallTask = nil
+                self?.finishRun(runID, failure: nil, wasCancelled: true)
             } catch {
-                errorMessage = error.localizedDescription
-                markActiveItemsCancelled()
-                isInstalling = false
-                activeInstallTask = nil
+                self?.finishRun(runID, failure: error)
             }
         }
+    }
+
+    /// Applies end-of-run state, ignoring runs that were cancelled or replaced in the meantime.
+    private func finishRun(_ runID: UUID, failure: Error?, wasCancelled: Bool = false) {
+        guard activeRunID == runID else { return }
+        if let failure {
+            errorMessage = failure.localizedDescription
+        }
+        if wasCancelled || failure != nil {
+            markActiveItemsCancelled()
+        }
+        isInstalling = false
+        activeInstallTask = nil
+        activeRunID = nil
     }
 
     private func applyBatchEvent(_ event: DownloadBatchEvent) {
