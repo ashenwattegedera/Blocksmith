@@ -141,7 +141,11 @@ public final class JavaProcessManager: JavaProcessManaging, Sendable {
                 .started(instanceID: command.instanceID, processIdentifier: pid, timestamp: startDate)
             )
 
-            let driverTask = Task {
+            // The driver supervises the process for its whole lifetime: it keeps writing the log
+            // file and unregisters the instance even after the event consumer goes away (for
+            // example when the console switches to another instance). It is intentionally not
+            // cancelled on consumer termination; yields to a terminated continuation are no-ops.
+            Task {
                 // Wait for both output pipes to drain, then close the internal line stream so all lines flush first.
                 let eofTask = Task {
                     await stdoutReader.waitForEOF()
@@ -197,10 +201,6 @@ public final class JavaProcessManager: JavaProcessManaging, Sendable {
                     )
                 )
                 eventContinuation.finish()
-            }
-
-            eventContinuation.onTermination = { @Sendable _ in
-                driverTask.cancel()
             }
         }
     }
