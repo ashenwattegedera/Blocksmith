@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Native macOS Settings scene (`⌘,`) with General, Minecraft, Java, Downloads, and Storage tabs.
 struct SettingsView: View {
-    @Environment(\.openURL) private var openURL
     @State private var viewModel: SettingsViewModel
 
     init(viewModel: SettingsViewModel) {
@@ -172,7 +171,7 @@ struct SettingsView: View {
                 }
 
                 Button {
-                    openURL(viewModel.storageRootURL)
+                    viewModel.openStorageRoot()
                 } label: {
                     Label("Open in Finder", systemImage: "folder")
                 }

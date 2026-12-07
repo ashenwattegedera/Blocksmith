@@ -18,6 +18,7 @@ final class ConsoleViewModel {
     var isAutoScrollEnabled = true
 
     private let launchCoordinator: LaunchCoordinating?
+    private let fileOpener: (any FileSystemOpening)?
     /// Identifies the stream whose events are shown; streams from earlier launches stay
     /// observed in the background only so their exit callbacks still run.
     private var activeAttachmentID: UUID?
@@ -25,10 +26,27 @@ final class ConsoleViewModel {
 
     init(
         entries: [ConsoleLogEntry] = [],
-        launchCoordinator: LaunchCoordinating? = nil
+        launchCoordinator: LaunchCoordinating? = nil,
+        fileOpener: (any FileSystemOpening)? = nil
     ) {
         self.entries = entries
         self.launchCoordinator = launchCoordinator
+        self.fileOpener = fileOpener
+    }
+
+    func openCrashReport() {
+        guard let crashReportURL else { return }
+        do {
+            try fileOpener?.openFile(at: crashReportURL)
+        } catch {
+            append(
+                ConsoleLogEntry(
+                    level: .error,
+                    source: "Launcher",
+                    message: "Failed to open crash report: \(error.localizedDescription)"
+                )
+            )
+        }
     }
 
     var filteredEntries: [ConsoleLogEntry] {

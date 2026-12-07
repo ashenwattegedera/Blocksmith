@@ -16,6 +16,7 @@ final class AppDependencies {
     let modLoaderCoordinator: ModLoaderCoordinating
     let modCoordinator: ModCoordinating
     let modpackCoordinator: ModpackCoordinating
+    let fileOpener: FileSystemOpening
     let logger: AppLogging
 
     init(storagePaths: StoragePaths = .defaultApplicationSupport()) {
@@ -51,6 +52,7 @@ final class AppDependencies {
         let javaResolver = JavaRuntimeDetector(logger: logger)
         let processManager = JavaProcessManager(logger: logger)
         let instanceArchiver = LocalInstanceArchiver(paths: storagePaths, logger: logger)
+        let fileOpener = MacOSFileSystemOpener()
 
         let accountCoordinator = AccountCoordinator(
             authService: authClient,
@@ -113,6 +115,7 @@ final class AppDependencies {
         )
 
         self.logger = logger
+        self.fileOpener = fileOpener
         self.accountCoordinator = accountCoordinator
         self.modLoaderCoordinator = modLoaderCoordinator
         self.modCoordinator = modCoordinator
@@ -159,7 +162,8 @@ final class AppDependencies {
             settingsCoordinator: settingsCoordinator,
             modLoaderCoordinator: modLoaderCoordinator,
             modCoordinator: modCoordinator,
-            modpackCoordinator: modpackCoordinator
+            modpackCoordinator: modpackCoordinator,
+            fileOpener: fileOpener
         )
     }
 
@@ -173,6 +177,7 @@ final class AppDependencies {
             launchCoordinator: launchCoordinator,
             modLoaderCoordinator: modLoaderCoordinator,
             modCoordinator: modCoordinator,
+            fileOpener: fileOpener,
             onSaved: onSaved
         )
     }
@@ -180,7 +185,8 @@ final class AppDependencies {
     func makeSettingsViewModel() -> SettingsViewModel {
         SettingsViewModel(
             settingsCoordinator: settingsCoordinator,
-            launchCoordinator: launchCoordinator
+            launchCoordinator: launchCoordinator,
+            fileOpener: fileOpener
         )
     }
 
@@ -189,7 +195,10 @@ final class AppDependencies {
     }
 
     func makeConsoleViewModel() -> ConsoleViewModel {
-        ConsoleViewModel(launchCoordinator: launchCoordinator)
+        ConsoleViewModel(
+            launchCoordinator: launchCoordinator,
+            fileOpener: fileOpener
+        )
     }
 
     func makeAccountsViewModel() -> AccountsViewModel {

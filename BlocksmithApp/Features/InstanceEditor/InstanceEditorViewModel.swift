@@ -75,6 +75,7 @@ final class InstanceEditorViewModel {
     private let launchCoordinator: LaunchCoordinating?
     private let modLoaderCoordinator: ModLoaderCoordinating?
     private let modCoordinator: ModCoordinating?
+    private let fileOpener: (any FileSystemOpening)?
     private let onSaved: @MainActor () async -> Void
 
     init(
@@ -83,6 +84,7 @@ final class InstanceEditorViewModel {
         launchCoordinator: LaunchCoordinating? = nil,
         modLoaderCoordinator: ModLoaderCoordinating? = nil,
         modCoordinator: ModCoordinating? = nil,
+        fileOpener: (any FileSystemOpening)? = nil,
         onSaved: @escaping @MainActor () async -> Void = {}
     ) {
         self.originalInstance = instance
@@ -90,6 +92,7 @@ final class InstanceEditorViewModel {
         self.launchCoordinator = launchCoordinator
         self.modLoaderCoordinator = modLoaderCoordinator
         self.modCoordinator = modCoordinator
+        self.fileOpener = fileOpener
         self.resolvedGameDirectoryURL = instanceCoordinator.gameDirectoryURL(for: instance)
         self.onSaved = onSaved
 
@@ -116,6 +119,15 @@ final class InstanceEditorViewModel {
 
     var hasUnsavedChanges: Bool {
         buildUpdatedInstance() != originalInstance
+    }
+
+    func openGameDirectory() {
+        do {
+            try fileOpener?.openDirectory(at: resolvedGameDirectoryURL)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     var hasLoaderOrVersionChanges: Bool {

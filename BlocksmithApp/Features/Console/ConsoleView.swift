@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Native live log viewer with filtering, auto-scroll, and export.
 struct ConsoleView: View {
-    @Environment(\.openURL) private var openURL
     @Bindable var viewModel: ConsoleViewModel
 
     var body: some View {
@@ -91,11 +90,11 @@ struct ConsoleView: View {
                 Text("\(viewModel.activeInstanceName ?? "Minecraft") exited unexpectedly with status code \(exitCode).")
                     .font(.subheadline)
                 Spacer()
-                if let crashURL = viewModel.crashReportURL {
+                if viewModel.crashReportURL != nil {
                     Button("Open Crash Report") {
-                        openURL(crashURL)
+                        viewModel.openCrashReport()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                 }
             }
