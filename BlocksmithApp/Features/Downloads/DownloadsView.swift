@@ -24,6 +24,7 @@ struct DownloadsView: View {
                         ForEach(viewModel.filteredItems) { item in
                             DownloadProgressRow(
                                 item: item,
+                                canRetry: viewModel.canRetry,
                                 onCancel: { viewModel.cancelItem(id: item.id) },
                                 onRetry: { viewModel.retryItem(id: item.id) }
                             )

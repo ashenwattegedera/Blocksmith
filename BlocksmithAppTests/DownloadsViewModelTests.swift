@@ -40,15 +40,17 @@ final class DownloadsViewModelTests: XCTestCase {
         viewModel.filter = .failed
         XCTAssertEqual(viewModel.filteredItems.map(\.title), ["lwjgl.jar"])
 
+        // Without a prior installation run there is nothing to retry, so the item is left untouched.
+        XCTAssertFalse(viewModel.canRetry)
         viewModel.retryItem(id: failedItem.id)
-        XCTAssertEqual(viewModel.items.first { $0.id == failedItem.id }?.status, .queued)
-        XCTAssertEqual(viewModel.items.first { $0.id == failedItem.id }?.bytesReceived, 0)
+        XCTAssertEqual(viewModel.items.first { $0.id == failedItem.id }?.status, .failed("Checksum mismatch"))
 
         viewModel.cancelAll()
         XCTAssertEqual(viewModel.activeCount, 0)
 
+        // "Clear Finished" removes completed and cancelled items but keeps failures visible.
         viewModel.clearCompleted()
-        XCTAssertTrue(viewModel.items.isEmpty)
+        XCTAssertEqual(viewModel.items.map(\.title), ["lwjgl.jar"])
     }
 
     func testStartInstallationStreamsStagesAndFileEvents() async throws {
@@ -188,6 +190,100 @@ final class DownloadsViewModelTests: XCTestCase {
         XCTAssertNotNil(viewModel.errorMessage)
     }
 
+    func testRetryItemRestartsTheFailedInstallation() async throws {
+        let instance = MinecraftInstance(name: "Flaky 1.21.4", gameVersion: "1.21.4")
+        let requestID = UUID()
+        let attempts = InstallAttemptCounter()
+        let coordinator = MockInstallationCoordinator { _, _, _ in
+            let attempt = attempts.increment()
+            return AsyncThrowingStream { continuation in
+                let state: DownloadTransferState = attempt == 1 ? .failed("HTTP 503") : .completed(wasCacheHit: false)
+                continuation.yield(
+                    InstallationProgressEvent(
+                        instanceID: instance.id,
+                        stage: .downloadingArtifacts,
+                        completedFiles: attempt == 1 ? 0 : 1,
+                        totalFiles: 1,
+                        currentFileEvent: DownloadBatchEvent(
+                            requestID: requestID,
+                            title: "1.21.4.jar",
+                            subtitle: "Minecraft Client",
+                            category: .client,
+                            bytesReceived: 0,
+                            totalBytes: 1024,
+                            state: state,
+                            completedCount: attempt == 1 ? 0 : 1,
+                            totalCount: 1
+                        )
+                    )
+                )
+                if attempt == 1 {
+                    continuation.finish(throwing: DownloadError.httpStatus(url: "https://example.test/client.jar", statusCode: 503))
+                } else {
+                    continuation.finish()
+                }
+            }
+        }
+
+        let viewModel = DownloadsViewModel(installationCoordinator: coordinator)
+        viewModel.startInstallation(for: instance)
+        await waitUntil { !viewModel.isInstalling }
+
+        XCTAssertNotNil(viewModel.errorMessage)
+        XCTAssertTrue(viewModel.items.first?.status.isFailed == true)
+        XCTAssertTrue(viewModel.canRetry)
+
+        viewModel.retryItem(id: requestID)
+        await waitUntil { !viewModel.isInstalling && viewModel.items.first?.status == .completed }
+
+        XCTAssertEqual(attempts.value, 2)
+        XCTAssertNil(viewModel.errorMessage)
+        XCTAssertEqual(viewModel.items.first?.status, .completed)
+    }
+
+    func testCancelItemCancelsTheWholeActiveInstallation() async throws {
+        let instance = MinecraftInstance(name: "Long 1.21.4", gameVersion: "1.21.4")
+        let requestID = UUID()
+        let coordinator = MockInstallationCoordinator { _, _, _ in
+            AsyncThrowingStream { continuation in
+                continuation.yield(
+                    InstallationProgressEvent(
+                        instanceID: instance.id,
+                        stage: .downloadingArtifacts,
+                        completedFiles: 0,
+                        totalFiles: 1,
+                        currentFileEvent: DownloadBatchEvent(
+                            requestID: requestID,
+                            title: "1.21.4.jar",
+                            subtitle: "Minecraft Client",
+                            category: .client,
+                            bytesReceived: 10,
+                            totalBytes: 1000,
+                            state: .downloading,
+                            completedCount: 0,
+                            totalCount: 1
+                        )
+                    )
+                )
+                let waitTask = Task {
+                    try await Task.sleep(nanoseconds: 5_000_000_000)
+                    continuation.finish()
+                }
+                continuation.onTermination = { _ in waitTask.cancel() }
+            }
+        }
+
+        let viewModel = DownloadsViewModel(installationCoordinator: coordinator)
+        viewModel.startInstallation(for: instance)
+        await waitUntil { !viewModel.items.isEmpty }
+
+        viewModel.cancelItem(id: requestID)
+
+        XCTAssertFalse(viewModel.isInstalling)
+        XCTAssertEqual(viewModel.items.first?.status, .cancelled)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
     private func waitUntil(condition: @MainActor () -> Bool) async {
         for _ in 0..<200 {
             if condition() {
@@ -223,5 +319,21 @@ private struct MockInstallationCoordinator: InstallationCoordinating {
 
     func performStartupMaintenance() async -> Int {
         0
+    }
+}
+
+private final class InstallAttemptCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var value: Int {
+        lock.withLock { count }
+    }
+
+    func increment() -> Int {
+        lock.withLock {
+            count += 1
+            return count
+        }
     }
 }

@@ -35,6 +35,8 @@ final class DownloadsViewModel {
 
     private let installationCoordinator: InstallationCoordinating?
     private var activeInstallTask: Task<Void, Never>?
+    /// The instance of the most recent installation run, used to retry it.
+    private var lastInstalledInstance: MinecraftInstance?
 
     init(
         items: [DownloadItem] = [],
@@ -75,18 +77,33 @@ final class DownloadsViewModel {
         items.append(item)
     }
 
-    func cancelItem(id: UUID) {
-        guard let index = items.firstIndex(where: { $0.id == id }),
-              items[index].status.isActive else { return }
-        items[index].status = .cancelled
+    /// `true` when a finished or failed installation can be started again.
+    var canRetry: Bool {
+        !isInstalling && installationCoordinator != nil && lastInstalledInstance != nil
     }
 
+    /// Cancels the installation that the active item belongs to.
+    ///
+    /// Files of one instance are downloaded and verified as a single installation, so an
+    /// individual file cannot be cancelled on its own; cancelling it stops the whole run.
+    func cancelItem(id: UUID) {
+        guard let item = items.first(where: { $0.id == id }),
+              item.status.isActive,
+              isInstalling else { return }
+        cancelAll()
+    }
+
+    /// Restarts the installation that a failed or cancelled item belongs to.
+    ///
+    /// Already-downloaded files are verified against their checksums and reused from the cache,
+    /// so only missing or invalid files are fetched again.
     func retryItem(id: UUID) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        switch items[index].status {
+        guard canRetry,
+              let lastInstalledInstance,
+              let item = items.first(where: { $0.id == id }) else { return }
+        switch item.status {
         case .failed, .cancelled:
-            items[index].bytesReceived = 0
-            items[index].status = .queued
+            startInstallation(for: lastInstalledInstance)
         case .queued, .downloading, .verifying, .completed:
             break
         }
@@ -117,6 +134,7 @@ final class DownloadsViewModel {
         }
 
         items.removeAll()
+        lastInstalledInstance = instance
         activeInstanceName = instance.name
         currentStage = .resolvingVersion
         errorMessage = nil
