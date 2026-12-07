@@ -324,7 +324,88 @@ final class DownloadEngineTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 
+    func testFailedDownloadIsNotReusedBySubsequentRetryForSameDestination() async throws {
+        let payload = Data("eventually-available".utf8)
+        let sha1 = SHA1Digest.hex(of: payload)
+        let url = URL(string: "https://example.test/flaky.jar")!
+        let destination = paths.librariesDirectory.appendingPathComponent("com/example/flaky/1.0/flaky-1.0.jar")
+
+        let httpClient = DownloadMockHTTPClient { attempt in
+            attempt == 1 ? HTTPResponse(statusCode: 404, data: Data()) : HTTPResponse(statusCode: 200, data: payload)
+        }
+        let engine = makeEngine(httpClient: httpClient)
+        let request = DownloadRequest(
+            title: "flaky.jar",
+            subtitle: "Library",
+            category: .library,
+            url: url,
+            destinationURL: destination,
+            expectedSHA1: sha1,
+            expectedSize: payload.count
+        )
+
+        do {
+            _ = try await engine.download(request)
+            XCTFail("Expected the first attempt to fail with HTTP 404")
+        } catch DownloadError.httpStatus(_, let statusCode) {
+            XCTAssertEqual(statusCode, 404)
+        }
+
+        let result = try await engine.download(request)
+
+        XCTAssertFalse(result.wasCacheHit)
+        XCTAssertEqual(try Data(contentsOf: destination), payload)
+        let count = await httpClient.requestCount(for: url)
+        XCTAssertEqual(count, 2, "A retry must perform a fresh network request instead of replaying the cached failure.")
+    }
+
+    func testFallbackMirrorIsFetchedAfterPrimaryMirrorFailsForSameDestination() async throws {
+        let payload = Data("mirror-payload".utf8)
+        let sha1 = SHA1Digest.hex(of: payload)
+        let primaryURL = URL(string: "https://primary.example.test/mod.jar")!
+        let mirrorURL = URL(string: "https://mirror.example.test/mod.jar")!
+        let destination = tempRootURL.appendingPathComponent("instances/pack/minecraft/mods/mod.jar")
+
+        let httpClient = DownloadMockHTTPClient { url, _ in
+            url.host == "primary.example.test"
+                ? HTTPResponse(statusCode: 404, data: Data())
+                : HTTPResponse(statusCode: 200, data: payload)
+        }
+        let engine = makeEngine(httpClient: httpClient)
+
+        func request(from url: URL) -> DownloadRequest {
+            DownloadRequest(
+                title: "mod.jar",
+                subtitle: "Modpack",
+                category: .modpack,
+                url: url,
+                destinationURL: destination,
+                expectedSHA1: sha1,
+                expectedSize: payload.count
+            )
+        }
+
+        await XCTAssertThrowsErrorAsync(try await engine.download(request(from: primaryURL)))
+        let result = try await engine.download(request(from: mirrorURL))
+
+        XCTAssertEqual(result.request.url, mirrorURL)
+        XCTAssertEqual(try Data(contentsOf: destination), payload)
+        let mirrorCount = await httpClient.requestCount(for: mirrorURL)
+        XCTAssertEqual(mirrorCount, 1)
+    }
+
     // MARK: - Helpers
+
+    private func XCTAssertThrowsErrorAsync<T>(
+        _ expression: @autoclosure () async throws -> T,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        do {
+            _ = try await expression()
+            XCTFail("Expected an error to be thrown", file: file, line: line)
+        } catch {}
+    }
 
     private func makeEngine(
         httpClient: DownloadMockHTTPClient,
@@ -355,7 +436,7 @@ final class DownloadEngineTests: XCTestCase {
 
 private actor DownloadMockHTTPClient: HTTPClient {
     private let delayNanoseconds: UInt64
-    private let handler: @Sendable (Int) throws -> HTTPResponse
+    private let handler: @Sendable (URL, Int) throws -> HTTPResponse
     private var countsByURL: [URL: Int] = [:]
     private var totalCount: Int = 0
     private var activeCount: Int = 0
@@ -366,7 +447,16 @@ private actor DownloadMockHTTPClient: HTTPClient {
         handler: @escaping @Sendable (Int) throws -> HTTPResponse
     ) {
         self.delayNanoseconds = delayNanoseconds
-        self.handler = handler
+        self.handler = { _, attempt in try handler(attempt) }
+    }
+
+    /// Creates a mock whose responses depend on the requested URL (for mirror fallback scenarios).
+    init(
+        delayNanoseconds: UInt64 = 0,
+        urlHandler: @escaping @Sendable (URL, Int) throws -> HTTPResponse
+    ) {
+        self.delayNanoseconds = delayNanoseconds
+        self.handler = urlHandler
     }
 
     func data(for request: HTTPRequest) async throws -> HTTPResponse {
@@ -382,7 +472,7 @@ private actor DownloadMockHTTPClient: HTTPClient {
             try await Task.sleep(nanoseconds: delayNanoseconds)
         }
         try Task.checkCancellation()
-        return try handler(attempt)
+        return try handler(request.url, attempt)
     }
 
     func requestCount(for url: URL) -> Int {

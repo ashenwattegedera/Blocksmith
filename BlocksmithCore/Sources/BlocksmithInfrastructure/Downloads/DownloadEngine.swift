@@ -4,9 +4,14 @@ import BlocksmithDomain
 /// Actor-isolated concurrent download engine backed by `HTTPClient` with SHA-1 verification,
 /// bounded concurrency, exponential backoff retries, cache short-circuiting, and atomic commits.
 public actor DownloadEngine: Downloading {
+    /// A shared transfer for one destination file and the callers currently awaiting it.
+    ///
+    /// Waiters are tracked by identity (not a counter) so that success, failure, and
+    /// cancellation bookkeeping is idempotent and can never double-release a waiter.
     private struct InFlightEntry {
+        let id: UUID
         let task: Task<DownloadResult, Error>
-        var waiters: Int
+        var waiterIDs: Set<UUID>
     }
 
     private let httpClient: HTTPClient
@@ -155,10 +160,13 @@ public actor DownloadEngine: Downloading {
         }
 
         let key = request.destinationURL.standardizedFileURL
+        let waiterID = UUID()
+        let entryID: UUID
         let task: Task<DownloadResult, Error>
         if var existing = inFlightEntries[key] {
-            existing.waiters += 1
+            existing.waiterIDs.insert(waiterID)
             inFlightEntries[key] = existing
+            entryID = existing.id
             task = existing.task
         } else {
             let newTask = Task<DownloadResult, Error> {
@@ -167,35 +175,48 @@ public actor DownloadEngine: Downloading {
                     progressHandler: progressHandler
                 )
             }
-            inFlightEntries[key] = InFlightEntry(task: newTask, waiters: 1)
+            entryID = UUID()
+            inFlightEntries[key] = InFlightEntry(id: entryID, task: newTask, waiterIDs: [waiterID])
             task = newTask
         }
 
         return try await withTaskCancellationHandler {
-            let result = try await task.value
-            releaseWaiter(for: key)
-            return result
+            do {
+                let result = try await task.value
+                releaseWaiter(waiterID, entryID: entryID, key: key)
+                return result
+            } catch {
+                // A failed transfer must never be reused: later requests for the same
+                // destination (retries, mirror fallbacks) need a fresh network attempt.
+                discardEntry(entryID: entryID, key: key)
+                throw error
+            }
         } onCancel: {
             Task {
-                await self.handleWaiterCancellation(for: key)
+                await self.handleWaiterCancellation(waiterID, entryID: entryID, key: key)
             }
         }
     }
 
-    private func releaseWaiter(for key: URL) {
-        guard var entry = inFlightEntries[key] else { return }
-        entry.waiters -= 1
-        if entry.waiters <= 0 {
+    private func releaseWaiter(_ waiterID: UUID, entryID: UUID, key: URL) {
+        guard var entry = inFlightEntries[key], entry.id == entryID else { return }
+        entry.waiterIDs.remove(waiterID)
+        if entry.waiterIDs.isEmpty {
             inFlightEntries.removeValue(forKey: key)
         } else {
             inFlightEntries[key] = entry
         }
     }
 
-    private func handleWaiterCancellation(for key: URL) {
-        guard var entry = inFlightEntries[key] else { return }
-        entry.waiters -= 1
-        if entry.waiters <= 0 {
+    private func discardEntry(entryID: UUID, key: URL) {
+        guard let entry = inFlightEntries[key], entry.id == entryID else { return }
+        inFlightEntries.removeValue(forKey: key)
+    }
+
+    private func handleWaiterCancellation(_ waiterID: UUID, entryID: UUID, key: URL) {
+        guard var entry = inFlightEntries[key], entry.id == entryID else { return }
+        entry.waiterIDs.remove(waiterID)
+        if entry.waiterIDs.isEmpty {
             entry.task.cancel()
             inFlightEntries.removeValue(forKey: key)
         } else {
