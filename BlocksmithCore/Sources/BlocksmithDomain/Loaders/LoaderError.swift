@@ -9,6 +9,8 @@ public enum LoaderError: Error, Sendable, Equatable, LocalizedError {
     case invalidMetadata(loader: LoaderConfiguration.LoaderType, reason: String)
     case httpFailure(loader: LoaderConfiguration.LoaderType, statusCode: Int)
     case installerExecutionFailed(loader: LoaderConfiguration.LoaderType, reason: String)
+    /// A downloaded installer or a processor output did not match its published checksum.
+    case integrityCheckFailed(loader: LoaderConfiguration.LoaderType, artifact: String, reason: String)
 
     public var errorDescription: String? {
         switch self {
@@ -26,6 +28,8 @@ public enum LoaderError: Error, Sendable, Equatable, LocalizedError {
             return "\(loader.displayName) metadata server returned HTTP status \(statusCode)."
         case let .installerExecutionFailed(loader, reason):
             return "\(loader.displayName) installer execution failed: \(reason)"
+        case let .integrityCheckFailed(loader, artifact, reason):
+            return "\(loader.displayName) integrity check failed for \(artifact): \(reason)"
         }
     }
 }

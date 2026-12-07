@@ -89,6 +89,40 @@ final class ModLoaderDomainTests: XCTestCase {
             "--side", "client",
             "--direct", "/tmp/store/libraries/com/example/tool/2.0/tool-2.0.jar",
         ])
+        XCTAssertEqual(invocation.outputs, [:])
+    }
+
+    func testForgeProcessorResolverResolvesOutputPathsAndExpectedHashes() throws {
+        let profile = ForgeInstallProfile(
+            version: "1.21.4-forge-54.0.20",
+            minecraft: "1.21.4",
+            data: [
+                "MC_SRG": SidedDataEntry(client: "[net.minecraft:client:1.21.4:srg]"),
+                "MC_SRG_SHA": SidedDataEntry(client: "'ABCDEF0123456789ABCDEF0123456789ABCDEF01'"),
+            ],
+            processors: [
+                LoaderProcessor(
+                    jar: "net.minecraftforge:installertools:1.4.2",
+                    args: ["--output", "{MC_SRG}"],
+                    outputs: [
+                        "{MC_SRG}": "{MC_SRG_SHA}",
+                        "[com.example:extra:1.0]": "'0123456789abcdef0123456789abcdef01234567'",
+                    ]
+                ),
+            ]
+        )
+
+        let invocations = try ForgeProcessorResolver.resolveClientProcessors(
+            from: profile,
+            clientJARURL: URL(fileURLWithPath: "/tmp/store/versions/1.21.4/1.21.4.jar"),
+            librariesRootURL: URL(fileURLWithPath: "/tmp/store/libraries", isDirectory: true),
+            extractedInstallerDirectoryURL: URL(fileURLWithPath: "/tmp/staging/installer", isDirectory: true)
+        )
+
+        XCTAssertEqual(invocations.first?.outputs, [
+            "/tmp/store/libraries/net/minecraft/client/1.21.4/client-1.21.4-srg.jar": "abcdef0123456789abcdef0123456789abcdef01",
+            "/tmp/store/libraries/com/example/extra/1.0/extra-1.0.jar": "0123456789abcdef0123456789abcdef01234567",
+        ])
     }
 
     func testMergeInheritanceProfilesForFabricQuiltForgeAndNeoForge() throws {

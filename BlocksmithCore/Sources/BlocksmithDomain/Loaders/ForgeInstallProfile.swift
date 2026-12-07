@@ -79,15 +79,19 @@ public struct ResolvedProcessorInvocation: Sendable, Equatable {
     public let jarCoordinate: MavenCoordinate
     public let classpathCoordinates: [MavenCoordinate]
     public let arguments: [String]
+    /// Expected outputs keyed by absolute file path, mapped to their lowercase SHA-1 hex digest.
+    public let outputs: [String: String]
 
     public init(
         jarCoordinate: MavenCoordinate,
         classpathCoordinates: [MavenCoordinate],
-        arguments: [String]
+        arguments: [String],
+        outputs: [String: String] = [:]
     ) {
         self.jarCoordinate = jarCoordinate
         self.classpathCoordinates = classpathCoordinates
         self.arguments = arguments
+        self.outputs = outputs
     }
 }
 
@@ -128,11 +132,29 @@ public enum ForgeProcessorResolver: Sendable {
                 )
             }
 
+            var resolvedOutputs: [String: String] = [:]
+            for (rawPath, rawHash) in processor.outputs ?? [:] {
+                let outputPath = try resolveToken(
+                    rawPath,
+                    dataValues: resolvedData,
+                    librariesRootURL: librariesRootURL,
+                    extractedInstallerDirectoryURL: extractedInstallerDirectoryURL
+                )
+                let expectedHash = try resolveToken(
+                    rawHash,
+                    dataValues: resolvedData,
+                    librariesRootURL: librariesRootURL,
+                    extractedInstallerDirectoryURL: extractedInstallerDirectoryURL
+                )
+                resolvedOutputs[outputPath] = expectedHash.lowercased()
+            }
+
             invocations.append(
                 ResolvedProcessorInvocation(
                     jarCoordinate: jarCoord,
                     classpathCoordinates: classpathCoords,
-                    arguments: resolvedArgs
+                    arguments: resolvedArgs,
+                    outputs: resolvedOutputs
                 )
             )
         }
