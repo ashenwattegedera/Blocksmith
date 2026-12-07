@@ -54,11 +54,20 @@ public final class ModpackCoordinator: ModpackCoordinating, Sendable {
     }
 
     public func importModpack(from archiveURL: URL, nameOverride: String? = nil) async throws -> MinecraftInstance {
+        try await importModpack(from: archiveURL, nameOverride: nameOverride, progress: nil)
+    }
+
+    public func importModpack(
+        from archiveURL: URL,
+        nameOverride: String? = nil,
+        progress: (@Sendable (ModpackInstallProgress) -> Void)?
+    ) async throws -> MinecraftInstance {
         let stagingDir = try await archiveHandler.createStagingDirectory(prefix: "modpack-import")
         var didCreateInstanceDirectory = false
         var createdInstanceID: UUID?
 
         do {
+            progress?(ModpackInstallProgress(stage: .extractingArchive, fractionCompleted: 0.22))
             let parsed = try await archiveHandler.inspectAndExtractArchive(at: archiveURL, into: stagingDir)
             let existing = try await instanceRepository.listInstances()
             let chosenName = resolveUniqueInstanceName(
@@ -69,7 +78,9 @@ public final class ModpackCoordinator: ModpackCoordinating, Sendable {
 
             if parsed.format == .blocksmithArchive, let instanceArchiver {
                 await archiveHandler.removeItem(at: stagingDir)
-                return try await instanceArchiver.importInstance(from: archiveURL, resolvedName: chosenName)
+                let imported = try await instanceArchiver.importInstance(from: archiveURL, resolvedName: chosenName)
+                progress?(ModpackInstallProgress(stage: .finalizing, fractionCompleted: 1.0))
+                return imported
             }
 
             let settings = try await settingsRepository.loadSettings()
@@ -93,10 +104,20 @@ public final class ModpackCoordinator: ModpackCoordinating, Sendable {
             didCreateInstanceDirectory = true
 
             let gameDirectory = instanceRepository.gameDirectoryURL(for: instance)
+            let requiredFiles = parsed.files.filter(\.required)
             let downloadedFiles = try await downloadReferencedFiles(
-                parsed.files.filter(\.required),
+                requiredFiles,
                 packTitle: parsed.name,
-                into: gameDirectory
+                into: gameDirectory,
+                progress: progress
+            )
+            progress?(
+                ModpackInstallProgress(
+                    stage: .applyingOverrides,
+                    fractionCompleted: 0.94,
+                    completedFiles: requiredFiles.count,
+                    totalFiles: requiredFiles.count
+                )
             )
             let overrideFiles = try await archiveHandler.applyOverrides(
                 from: stagingDir,
@@ -120,6 +141,15 @@ public final class ModpackCoordinator: ModpackCoordinating, Sendable {
             try await instanceRepository.saveInstance(instance)
             await archiveHandler.removeItem(at: stagingDir)
 
+            progress?(
+                ModpackInstallProgress(
+                    stage: .finalizing,
+                    fractionCompleted: 1.0,
+                    completedFiles: requiredFiles.count,
+                    totalFiles: requiredFiles.count
+                )
+            )
+
             logger.info(
                 "Imported modpack \"\(instance.name)\" (\(parsed.format.displayName), \(mergedManaged.count) files)",
                 category: .modpacks
@@ -139,6 +169,16 @@ public final class ModpackCoordinator: ModpackCoordinating, Sendable {
         version: ModpackVersion? = nil,
         nameOverride: String? = nil
     ) async throws -> MinecraftInstance {
+        try await installModpack(modpack, version: version, nameOverride: nameOverride, progress: nil)
+    }
+
+    public func installModpack(
+        _ modpack: Modpack,
+        version: ModpackVersion? = nil,
+        nameOverride: String? = nil,
+        progress: (@Sendable (ModpackInstallProgress) -> Void)?
+    ) async throws -> MinecraftInstance {
+        progress?(ModpackInstallProgress(stage: .resolvingVersion, fractionCompleted: 0.05))
         let provider = try providerRegistry.provider(for: modpack.provider)
         let selectedVersion: ModpackVersion
         if let version {
@@ -151,8 +191,30 @@ public final class ModpackCoordinator: ModpackCoordinating, Sendable {
             selectedVersion = preferred
         }
 
+        progress?(ModpackInstallProgress(stage: .downloadingArchive, fractionCompleted: 0.12))
         let archiveURL = try await provider.download(selectedVersion)
-        var imported = try await importModpack(from: archiveURL, nameOverride: nameOverride ?? modpack.title)
+        let remappedProgress: (@Sendable (ModpackInstallProgress) -> Void)?
+        if let progress {
+            remappedProgress = { inner in
+                let fraction = 0.18 + (inner.fractionCompleted * 0.80)
+                progress(
+                    ModpackInstallProgress(
+                        stage: inner.stage,
+                        fractionCompleted: fraction,
+                        completedFiles: inner.completedFiles,
+                        totalFiles: inner.totalFiles,
+                        currentFileName: inner.currentFileName
+                    )
+                )
+            }
+        } else {
+            remappedProgress = nil
+        }
+        var imported = try await importModpack(
+            from: archiveURL,
+            nameOverride: nameOverride ?? modpack.title,
+            progress: remappedProgress
+        )
         if var metadata = imported.modpack {
             metadata.projectID = modpack.projectID
             metadata.versionID = selectedVersion.id
@@ -163,6 +225,12 @@ public final class ModpackCoordinator: ModpackCoordinating, Sendable {
             imported.modpack = metadata
             try await instanceRepository.saveInstance(imported)
         }
+        progress?(
+            ModpackInstallProgress(
+                stage: .finalizing,
+                fractionCompleted: 1.0
+            )
+        )
         return imported
     }
 
@@ -343,17 +411,31 @@ public final class ModpackCoordinator: ModpackCoordinating, Sendable {
     private func downloadReferencedFiles(
         _ references: [ModpackFileReference],
         packTitle: String,
-        into gameDirectory: URL
+        into gameDirectory: URL,
+        progress: (@Sendable (ModpackInstallProgress) -> Void)? = nil
     ) async throws -> [ModpackManagedFile] {
         var installed: [ModpackManagedFile] = []
+        let total = references.count
 
-        for file in references {
+        for (index, file) in references.enumerated() {
             let normalizedPath = file.relativePath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             do {
                 try ArchivePathValidator.validateEntryPaths([normalizedPath])
             } catch let InstanceError.unsafeArchiveEntry(path) {
                 throw ModpackError.unsafeArchiveEntry(path: path)
             }
+
+            let fileName = URL(fileURLWithPath: normalizedPath).lastPathComponent
+            let startFraction = total > 0 ? 0.25 + (Double(index) / Double(total)) * 0.65 : 0.90
+            progress?(
+                ModpackInstallProgress(
+                    stage: .downloadingFiles,
+                    fractionCompleted: startFraction,
+                    completedFiles: index,
+                    totalFiles: total,
+                    currentFileName: fileName
+                )
+            )
 
             if !file.downloads.isEmpty {
                 let destinationURL = gameDirectory.appendingPathComponent(normalizedPath, isDirectory: false)
@@ -409,6 +491,17 @@ public final class ModpackCoordinator: ModpackCoordinating, Sendable {
                     )
                 )
             }
+
+            let doneFraction = total > 0 ? 0.25 + (Double(index + 1) / Double(total)) * 0.65 : 0.90
+            progress?(
+                ModpackInstallProgress(
+                    stage: .downloadingFiles,
+                    fractionCompleted: doneFraction,
+                    completedFiles: index + 1,
+                    totalFiles: total,
+                    currentFileName: fileName
+                )
+            )
         }
 
         return installed

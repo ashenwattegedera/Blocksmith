@@ -74,6 +74,8 @@ final class LibraryViewModel {
     private(set) var modpackSearchResults: [Modpack] = []
     private(set) var isSearchingModpacks = false
     private(set) var installingModpackIDs: Set<String> = []
+    private(set) var modpackInstallProgress: [String: ModpackInstallProgress] = [:]
+    private(set) var archiveImportProgress: ModpackInstallProgress?
     private(set) var availableModpackUpdates: [UUID: ModpackVersion] = [:]
     private(set) var checkingUpdateInstanceID: UUID?
     private(set) var updatingModpackInstanceID: UUID?
@@ -85,6 +87,7 @@ final class LibraryViewModel {
     private let modLoaderCoordinator: ModLoaderCoordinating?
     private let modCoordinator: ModCoordinating?
     private let modpackCoordinator: ModpackCoordinating?
+    private let fileOpener: (any FileSystemOpening)?
 
     init(
         instanceCoordinator: InstanceCoordinating,
@@ -92,7 +95,8 @@ final class LibraryViewModel {
         settingsCoordinator: SettingsCoordinating? = nil,
         modLoaderCoordinator: ModLoaderCoordinating? = nil,
         modCoordinator: ModCoordinating? = nil,
-        modpackCoordinator: ModpackCoordinating? = nil
+        modpackCoordinator: ModpackCoordinating? = nil,
+        fileOpener: (any FileSystemOpening)? = nil
     ) {
         self.instanceCoordinator = instanceCoordinator
         self.launchCoordinator = launchCoordinator
@@ -100,6 +104,7 @@ final class LibraryViewModel {
         self.modLoaderCoordinator = modLoaderCoordinator
         self.modCoordinator = modCoordinator
         self.modpackCoordinator = modpackCoordinator
+        self.fileOpener = fileOpener
     }
 
     var selectedInstance: MinecraftInstance? {
@@ -268,16 +273,31 @@ final class LibraryViewModel {
         modpackCoordinator?.isProviderConfigured(provider) ?? false
     }
 
+    func installedInstanceCount(for modpack: Modpack) -> Int {
+        instances.filter { instance in
+            instance.modpack?.provider == modpack.provider
+                && instance.modpack?.projectID == modpack.projectID
+        }.count
+    }
+
     func importArchiveOrModpack(from url: URL, nameOverride: String? = nil) async -> MinecraftInstance? {
         guard let modpackCoordinator else {
             return await importInstance(from: url, nameOverride: nameOverride)
         }
 
         isImportingModpack = true
-        defer { isImportingModpack = false }
+        archiveImportProgress = ModpackInstallProgress(stage: .extractingArchive, fractionCompleted: 0.05)
+        defer {
+            isImportingModpack = false
+            archiveImportProgress = nil
+        }
 
         do {
-            let imported = try await modpackCoordinator.importModpack(from: url, nameOverride: nameOverride)
+            let imported = try await modpackCoordinator.importModpack(from: url, nameOverride: nameOverride) { [weak self] update in
+                Task { @MainActor in
+                    self?.archiveImportProgress = update
+                }
+            }
             instances = try await instanceCoordinator.listInstances()
             selectedInstanceID = imported.id
             errorMessage = nil
@@ -335,17 +355,26 @@ final class LibraryViewModel {
             errorMessage = "Modpack catalog coordinator is not configured."
             return false
         }
-        guard !installingModpackIDs.contains(modpack.id) else {
+        let modpackID = modpack.id
+        guard !installingModpackIDs.contains(modpackID) else {
             return false
         }
 
-        installingModpackIDs.insert(modpack.id)
-        defer { installingModpackIDs.remove(modpack.id) }
+        installingModpackIDs.insert(modpackID)
+        modpackInstallProgress[modpackID] = ModpackInstallProgress(stage: .resolvingVersion, fractionCompleted: 0.02)
+        defer {
+            installingModpackIDs.remove(modpackID)
+            modpackInstallProgress.removeValue(forKey: modpackID)
+        }
         errorMessage = nil
         statusMessage = nil
 
         do {
-            let imported = try await modpackCoordinator.installModpack(modpack, version: nil, nameOverride: nil)
+            let imported = try await modpackCoordinator.installModpack(modpack, version: nil, nameOverride: nil) { [weak self] update in
+                Task { @MainActor in
+                    self?.modpackInstallProgress[modpackID] = update
+                }
+            }
             instances = try await instanceCoordinator.listInstances()
             selectedInstanceID = imported.id
             statusMessage = "Installed modpack \"\(imported.name)\" (Minecraft \(imported.gameVersion))."
@@ -439,17 +468,6 @@ final class LibraryViewModel {
         }
     }
 
-    func createSampleInstance() async {
-        let baseName = "Vanilla 1.21.4"
-        var candidate = baseName
-        var suffix = 2
-        while instances.contains(where: { $0.name.compare(candidate, options: .caseInsensitive) == .orderedSame }) {
-            candidate = "\(baseName) (\(suffix))"
-            suffix += 1
-        }
-        _ = await createInstance(name: candidate, gameVersion: "1.21.4", loader: nil)
-    }
-
     func deleteInstance(_ instance: MinecraftInstance) async {
         do {
             try await instanceCoordinator.deleteInstance(id: instance.id)
@@ -467,6 +485,15 @@ final class LibraryViewModel {
         instanceCoordinator.gameDirectoryURL(for: instance)
     }
 
+    func openGameFolder(for instance: MinecraftInstance) {
+        do {
+            try fileOpener?.openDirectory(at: gameDirectoryURL(for: instance))
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func makeEditorViewModel(for instance: MinecraftInstance) -> InstanceEditorViewModel {
         InstanceEditorViewModel(
             instance: instance,
@@ -474,6 +501,7 @@ final class LibraryViewModel {
             launchCoordinator: launchCoordinator,
             modLoaderCoordinator: modLoaderCoordinator,
             modCoordinator: modCoordinator,
+            fileOpener: fileOpener,
             onSaved: { [weak self] in
                 await self?.loadInstances()
             }

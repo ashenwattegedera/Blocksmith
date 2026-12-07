@@ -320,3 +320,46 @@ public enum ModpackExportFormat: String, CaseIterable, Sendable, Equatable, Iden
         }
     }
 }
+
+/// Real-time determinate progress snapshot emitted while installing or importing a modpack.
+public struct ModpackInstallProgress: Sendable, Equatable {
+    public enum Stage: String, Sendable, Equatable {
+        case resolvingVersion
+        case downloadingArchive
+        case extractingArchive
+        case downloadingFiles
+        case applyingOverrides
+        case finalizing
+
+        public var displayTitle: String {
+            switch self {
+            case .resolvingVersion: "Resolving version"
+            case .downloadingArchive: "Downloading pack"
+            case .extractingArchive: "Extracting archive"
+            case .downloadingFiles: "Downloading files"
+            case .applyingOverrides: "Applying overrides"
+            case .finalizing: "Finalizing instance"
+            }
+        }
+    }
+
+    public let stage: Stage
+    public let fractionCompleted: Double
+    public let completedFiles: Int
+    public let totalFiles: Int
+    public let currentFileName: String?
+
+    public init(
+        stage: Stage,
+        fractionCompleted: Double,
+        completedFiles: Int = 0,
+        totalFiles: Int = 0,
+        currentFileName: String? = nil
+    ) {
+        self.stage = stage
+        self.fractionCompleted = min(max(fractionCompleted, 0), 1)
+        self.completedFiles = max(0, completedFiles)
+        self.totalFiles = max(0, totalFiles)
+        self.currentFileName = currentFileName
+    }
+}
