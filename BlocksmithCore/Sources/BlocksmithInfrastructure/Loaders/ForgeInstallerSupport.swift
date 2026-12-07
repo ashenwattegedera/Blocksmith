@@ -80,6 +80,9 @@ struct ForgeInstallerSupport: Sendable {
 
         let trimmedJSON = installProfile.json?.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let relativeVersionJSONPath = (trimmedJSON?.isEmpty == false) ? trimmedJSON! : "version.json"
+        guard ArchivePathValidator.isSafeRelativePath(relativeVersionJSONPath) else {
+            throw LoaderError.invalidMetadata(loader: loader, reason: "Unsafe version JSON path \(relativeVersionJSONPath).")
+        }
         let versionJSONURL = relativeVersionJSONPath
             .split(separator: "/")
             .map(String.init)

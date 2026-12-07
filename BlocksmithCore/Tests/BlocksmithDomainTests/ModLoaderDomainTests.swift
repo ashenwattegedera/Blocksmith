@@ -92,6 +92,30 @@ final class ModLoaderDomainTests: XCTestCase {
         XCTAssertEqual(invocation.outputs, [:])
     }
 
+    func testForgeProcessorResolverRejectsInstallerPathsThatEscapeExtractionDirectory() {
+        let profile = ForgeInstallProfile(
+            version: "1.21.4-forge-54.0.20",
+            minecraft: "1.21.4",
+            processors: [
+                LoaderProcessor(
+                    jar: "net.minecraftforge:installertools:1.4.2",
+                    args: ["--apply", "/../../../Library/LaunchAgents/evil.plist"]
+                ),
+            ]
+        )
+
+        XCTAssertThrowsError(
+            try ForgeProcessorResolver.resolveClientProcessors(
+                from: profile,
+                clientJARURL: URL(fileURLWithPath: "/tmp/store/versions/1.21.4/1.21.4.jar"),
+                librariesRootURL: URL(fileURLWithPath: "/tmp/store/libraries", isDirectory: true),
+                extractedInstallerDirectoryURL: URL(fileURLWithPath: "/tmp/staging/installer", isDirectory: true)
+            )
+        ) { error in
+            XCTAssertEqual(error as? MinecraftError, .unsafeArtifactPath("/../../../Library/LaunchAgents/evil.plist"))
+        }
+    }
+
     func testForgeProcessorResolverResolvesOutputPathsAndExpectedHashes() throws {
         let profile = ForgeInstallProfile(
             version: "1.21.4-forge-54.0.20",

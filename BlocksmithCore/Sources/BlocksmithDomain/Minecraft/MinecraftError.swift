@@ -17,6 +17,9 @@ public enum MinecraftError: Error, Sendable, Equatable, LocalizedError {
     /// A library Maven coordinate string is invalid or unsafe.
     case invalidMavenCoordinate(String)
 
+    /// Metadata referenced a file path or identifier that could escape the shared cache directories.
+    case unsafeArtifactPath(String)
+
     /// Resolved version inheritance chain did not specify a `mainClass`.
     case missingMainClass(versionID: String)
 
@@ -41,6 +44,8 @@ public enum MinecraftError: Error, Sendable, Equatable, LocalizedError {
             "Version \"\(childID)\" inherits from missing parent version \"\(parentID)\"."
         case .invalidMavenCoordinate(let coordinate):
             "Invalid Maven coordinate: \"\(coordinate)\"."
+        case .unsafeArtifactPath(let path):
+            "Metadata references an unsafe file path or identifier: \"\(path)\"."
         case .missingMainClass(let versionID):
             "Resolved metadata for \"\(versionID)\" is missing a mainClass."
         case .checksumMismatch(let expected, let actual):

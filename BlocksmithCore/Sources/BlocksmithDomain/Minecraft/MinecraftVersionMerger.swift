@@ -18,6 +18,8 @@ public enum MinecraftVersionMerger: Sendable {
 
         var seenVersionIDs = Set<String>()
         for entry in chain {
+            // Version IDs become directory and file names (`versions/<id>/<id>.jar`, natives folders).
+            try validatePathComponent(entry.id)
             if !seenVersionIDs.insert(entry.id).inserted {
                 throw MinecraftError.cyclicInheritance(chain.map(\.id))
             }
@@ -30,6 +32,12 @@ public enum MinecraftVersionMerger: Sendable {
         let clientDownload = chain.compactMap { $0.downloads?.client }.first
         let assetIndex = chain.compactMap(\.assetIndex).first
         let assetsID = chain.compactMap(\.assets).first ?? assetIndex?.id
+        if let assetIndexID = assetIndex?.id {
+            try validatePathComponent(assetIndexID)
+        }
+        if let assetsID {
+            try validatePathComponent(assetsID)
+        }
         let requiredJava = resolveRequiredJavaMajorVersion(chain: chain)
 
         let libraries = try mergeLibraries(chain: chain, in: environment)
@@ -83,7 +91,7 @@ public enum MinecraftVersionMerger: Sendable {
                 if let artifact = library.downloads?.artifact {
                     let key = coordinate.deduplicationKey
                     if seenKeys.insert(key).inserted {
-                        let relativePath = artifact.path ?? coordinate.relativePath
+                        let relativePath = try validatedRelativePath(artifact.path ?? coordinate.relativePath)
                         let isNative = coordinate.classifier?.hasPrefix("natives-") == true
                         resolved.append(
                             ResolvedLibrary(
@@ -128,7 +136,7 @@ public enum MinecraftVersionMerger: Sendable {
                             resolved.append(
                                 ResolvedLibrary(
                                     coordinate: nativeCoord,
-                                    relativePath: nativeArtifact.path ?? nativeCoord.relativePath,
+                                    relativePath: try validatedRelativePath(nativeArtifact.path ?? nativeCoord.relativePath),
                                     downloadURL: nativeArtifact.url,
                                     sha1: nativeArtifact.sha1,
                                     size: nativeArtifact.size,
@@ -144,6 +152,20 @@ public enum MinecraftVersionMerger: Sendable {
         }
 
         return resolved
+    }
+
+    /// Rejects metadata-supplied library paths that could write outside `libraries/`.
+    private static func validatedRelativePath(_ path: String) throws -> String {
+        guard ArchivePathValidator.isSafeRelativePath(path) else {
+            throw MinecraftError.unsafeArtifactPath(path)
+        }
+        return path
+    }
+
+    private static func validatePathComponent(_ name: String) throws {
+        guard ArchivePathValidator.isSafePathComponent(name) else {
+            throw MinecraftError.unsafeArtifactPath(name)
+        }
     }
 
     private static func resolveRequiredJavaMajorVersion(chain: [MinecraftVersionMetadata]) -> Int {

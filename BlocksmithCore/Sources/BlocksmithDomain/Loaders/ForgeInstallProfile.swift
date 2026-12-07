@@ -180,6 +180,9 @@ public enum ForgeProcessorResolver: Sendable {
 
         if rawToken.hasPrefix("/") {
             let trimmed = String(rawToken.dropFirst())
+            guard ArchivePathValidator.isSafeRelativePath(trimmed) else {
+                throw MinecraftError.unsafeArtifactPath(rawToken)
+            }
             return appendRelativePath(trimmed, to: extractedInstallerDirectoryURL).standardizedFileURL.path
         }
 
