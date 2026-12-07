@@ -336,9 +336,16 @@ public actor ModpackArchiveProcessor: ModpackArchiveHandling {
         }
     }
 
-    /// Only HTTPS URLs whose host is on the allowlist may be used for `.mrpack` file downloads.
+    /// Only plain HTTPS URLs on the allowlisted hosts may be used for `.mrpack` file downloads:
+    /// no embedded credentials and no port other than the HTTPS default.
     private func isAllowedDownloadURL(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else {
+        guard url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased(),
+              url.user == nil,
+              url.password == nil else {
+            return false
+        }
+        if let port = url.port, port != 443 {
             return false
         }
         return allowedDownloadHosts.contains(host)

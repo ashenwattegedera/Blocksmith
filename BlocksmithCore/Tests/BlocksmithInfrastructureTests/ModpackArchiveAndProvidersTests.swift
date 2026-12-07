@@ -260,7 +260,14 @@ final class ModpackArchiveAndProvidersTests: XCTestCase {
     func testMrpackRejectsDownloadsFromDisallowedHostsOrInsecureSchemes() async throws {
         let processor = ModpackArchiveProcessor(paths: paths, logger: ModpackInfraSilentLogger())
 
-        for downloadURL in ["https://evil.example.com/mod.jar", "http://cdn.modrinth.com/data/x/mod.jar", "file:///etc/passwd"] {
+        let rejectedURLs = [
+            "https://evil.example.com/mod.jar",
+            "http://cdn.modrinth.com/data/x/mod.jar",
+            "file:///etc/passwd",
+            "https://user:secret@cdn.modrinth.com/data/x/mod.jar",
+            "https://cdn.modrinth.com:8443/data/x/mod.jar",
+        ]
+        for downloadURL in rejectedURLs {
             let mrpackURL = try makeSingleFileMrpack(
                 named: "host-\(UUID().uuidString)",
                 hashesJSON: #"{ "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709" }"#,
@@ -282,14 +289,14 @@ final class ModpackArchiveAndProvidersTests: XCTestCase {
         let mrpackURL = try makeSingleFileMrpack(
             named: "mixed-mirrors",
             hashesJSON: #"{ "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709" }"#,
-            downloadsJSON: #"["https://evil.example.com/mod.jar", "https://GitHub.com/owner/repo/releases/download/v1/mod.jar"]"#
+            downloadsJSON: #"["https://evil.example.com/mod.jar", "https://GitHub.com:443/owner/repo/releases/download/v1/mod.jar"]"#
         )
         let staging = try await processor.createStagingDirectory(prefix: "mixed-mirrors")
         let parsed = try await processor.inspectAndExtractArchive(at: mrpackURL, into: staging)
 
         XCTAssertEqual(
             parsed.files.first?.downloads.map(\.absoluteString),
-            ["https://GitHub.com/owner/repo/releases/download/v1/mod.jar"]
+            ["https://GitHub.com:443/owner/repo/releases/download/v1/mod.jar"]
         )
     }
 
