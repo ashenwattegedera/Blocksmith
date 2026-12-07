@@ -22,7 +22,7 @@ Apple Silicon first, built around macOS interface conventions, strict module bou
 
 - **Current Phase:** Core launcher, authentication, mod loaders, mod management, and modpack ecosystem implemented (**M1–M10 Complete**)
 - **Next Milestone:** `M11 — Release Engineering` (Developer ID signing, `notarytool` notarization, `.dmg` packaging, release workflow)
-- **Verified Baseline:** **148 `BlocksmithCore` tests** (domain, infrastructure, application, integration) + **29 `BlocksmithAppTests`** passing with Swift 6 strict concurrency
+- **Verified Baseline:** **151 `BlocksmithCore` tests** (domain, infrastructure, application, integration) + **30 `BlocksmithAppTests`** passing with Swift 6 strict concurrency
 
 ---
 
