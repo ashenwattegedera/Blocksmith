@@ -191,10 +191,10 @@ final class ModpackPipelineIntegrationTests: XCTestCase {
         let coordinator = ModpackCoordinator(
             providerRegistry: ModpackProviderRegistry(providers: [LocalArchiveModpackProvider(), PrismMultiMCModpackProvider(), cfProvider]),
             archiveHandler: ModpackArchiveProcessor(
-            paths: paths,
-            logger: PackPipelineSilentLogger(),
-            allowedDownloadHosts: ["cdn.test"]
-        ),
+                paths: paths,
+                logger: PackPipelineSilentLogger(),
+                allowedDownloadHosts: ["cdn.test"]
+            ),
             curseForgeFileResolver: cfProvider,
             instanceRepository: instanceRepo,
             settingsRepository: settingsRepo,
