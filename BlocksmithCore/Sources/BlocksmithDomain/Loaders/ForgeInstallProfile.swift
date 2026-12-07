@@ -146,7 +146,20 @@ public enum ForgeProcessorResolver: Sendable {
                     librariesRootURL: librariesRootURL,
                     extractedInstallerDirectoryURL: extractedInstallerDirectoryURL
                 )
-                resolvedOutputs[outputPath] = expectedHash.lowercased()
+                // Outputs are read back for verification, so they must stay inside the directories
+                // the installer writes to, and must declare a real SHA-1 digest.
+                guard isPath(outputPath, inside: librariesRootURL)
+                    || isPath(outputPath, inside: extractedInstallerDirectoryURL) else {
+                    throw MinecraftError.unsafeArtifactPath(outputPath)
+                }
+                let normalizedHash = expectedHash.lowercased()
+                guard normalizedHash.count == 40, normalizedHash.allSatisfy(\.isHexDigit) else {
+                    throw MinecraftError.invalidMetadata(
+                        versionID: profile.version,
+                        reason: "Processor output \(rawPath) declares an invalid SHA-1 \"\(expectedHash)\"."
+                    )
+                }
+                resolvedOutputs[outputPath] = normalizedHash
             }
 
             invocations.append(
@@ -191,6 +204,15 @@ public enum ForgeProcessorResolver: Sendable {
             output = output.replacingOccurrences(of: "{\(key)}", with: replacement)
         }
         return output
+    }
+
+    /// Returns `true` when the absolute `path` lies strictly inside `directory` after normalization.
+    private static func isPath(_ path: String, inside directory: URL) -> Bool {
+        guard path.hasPrefix("/") else { return false }
+        let standardizedPath = URL(fileURLWithPath: path).standardizedFileURL.path
+        let directoryPath = directory.standardizedFileURL.path
+        let directoryPrefix = directoryPath.hasSuffix("/") ? directoryPath : directoryPath + "/"
+        return standardizedPath.hasPrefix(directoryPrefix)
     }
 
     private static func appendRelativePath(_ relativePath: String, to baseURL: URL) -> URL {

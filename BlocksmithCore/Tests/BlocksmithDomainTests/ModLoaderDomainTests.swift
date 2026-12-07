@@ -116,6 +116,42 @@ final class ModLoaderDomainTests: XCTestCase {
         }
     }
 
+    func testForgeProcessorResolverRejectsOutputsOutsideInstallDirectoriesOrWithInvalidHashes() {
+        let validHash = "'0123456789abcdef0123456789abcdef01234567'"
+        let cases: [(outputs: [String: String], expected: MinecraftError)] = [
+            (["'/etc/passwd'": validHash], .unsafeArtifactPath("/etc/passwd")),
+            (["'/tmp/store/libraries-evil/x.jar'": validHash], .unsafeArtifactPath("/tmp/store/libraries-evil/x.jar")),
+            (["'relative/output.jar'": validHash], .unsafeArtifactPath("relative/output.jar")),
+            (
+                ["[com.example:extra:1.0]": "'not-a-sha1'"],
+                .invalidMetadata(
+                    versionID: "1.21.4-forge-54.0.20",
+                    reason: "Processor output [com.example:extra:1.0] declares an invalid SHA-1 \"not-a-sha1\"."
+                )
+            ),
+        ]
+
+        for testCase in cases {
+            let profile = ForgeInstallProfile(
+                version: "1.21.4-forge-54.0.20",
+                minecraft: "1.21.4",
+                processors: [
+                    LoaderProcessor(jar: "net.minecraftforge:installertools:1.4.2", outputs: testCase.outputs),
+                ]
+            )
+            XCTAssertThrowsError(
+                try ForgeProcessorResolver.resolveClientProcessors(
+                    from: profile,
+                    clientJARURL: URL(fileURLWithPath: "/tmp/store/versions/1.21.4/1.21.4.jar"),
+                    librariesRootURL: URL(fileURLWithPath: "/tmp/store/libraries", isDirectory: true),
+                    extractedInstallerDirectoryURL: URL(fileURLWithPath: "/tmp/staging/installer", isDirectory: true)
+                )
+            ) { error in
+                XCTAssertEqual(error as? MinecraftError, testCase.expected)
+            }
+        }
+    }
+
     func testForgeProcessorResolverResolvesOutputPathsAndExpectedHashes() throws {
         let profile = ForgeInstallProfile(
             version: "1.21.4-forge-54.0.20",
