@@ -394,6 +394,50 @@ final class DownloadEngineTests: XCTestCase {
         XCTAssertEqual(mirrorCount, 1)
     }
 
+    func testCancelledWaiterReturnsImmediatelyWhileSharedTransferFinishesForOthers() async throws {
+        let payload = Data("shared-slow-payload".utf8)
+        let sha1 = SHA1Digest.hex(of: payload)
+        let url = URL(string: "https://example.test/slow.jar")!
+        let destination = paths.librariesDirectory.appendingPathComponent("com/example/slow/1.0/slow-1.0.jar")
+
+        let httpClient = DownloadMockHTTPClient(delayNanoseconds: 400_000_000) { _ in
+            HTTPResponse(statusCode: 200, data: payload)
+        }
+        let engine = makeEngine(httpClient: httpClient)
+        let request = DownloadRequest(
+            title: "slow.jar",
+            subtitle: "Library",
+            category: .library,
+            url: url,
+            destinationURL: destination,
+            expectedSHA1: sha1,
+            expectedSize: payload.count
+        )
+
+        let survivor = Task { try await engine.download(request) }
+        let cancelled = Task { try await engine.download(request) }
+        try await Task.sleep(nanoseconds: 50_000_000)
+
+        let cancelStart = ContinuousClock.now
+        cancelled.cancel()
+        do {
+            _ = try await cancelled.value
+            XCTFail("Expected the cancelled waiter to throw")
+        } catch is CancellationError {
+            XCTAssertLessThan(
+                ContinuousClock.now - cancelStart,
+                .milliseconds(200),
+                "A cancelled waiter must not wait for the shared transfer to finish."
+            )
+        }
+
+        let result = try await survivor.value
+        XCTAssertEqual(result.sha1, sha1)
+        XCTAssertEqual(try Data(contentsOf: destination), payload)
+        let count = await httpClient.requestCount(for: url)
+        XCTAssertEqual(count, 1)
+    }
+
     // MARK: - Helpers
 
     private func XCTAssertThrowsErrorAsync<T>(
