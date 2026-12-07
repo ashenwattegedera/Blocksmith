@@ -4,8 +4,6 @@ import BlocksmithDomain
 
 /// Main Library screen displaying persisted Minecraft instances.
 struct LibraryView: View {
-    @Environment(\.openURL) private var openURL
-
     let section: SidebarSection
     @Bindable var viewModel: LibraryViewModel
     var onPlay: ((MinecraftInstance) -> Void)? = nil
@@ -17,6 +15,9 @@ struct LibraryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            libraryActionBar
+            Divider()
+
             if let statusMessage = viewModel.statusMessage {
                 HStack(spacing: BlocksmithSpacing.sm) {
                     Image(systemName: "checkmark.circle.fill")
@@ -70,7 +71,7 @@ struct LibraryView: View {
                             onUpdateModpack: { instance in
                                 Task { _ = await viewModel.applyModpackUpdate(for: instance) }
                             },
-                            onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
+                            onOpenFolder: { viewModel.openGameFolder(for: $0) },
                             onRequestDelete: { viewModel.instancePendingDeletion = $0 }
                         )
                     case .list:
@@ -99,7 +100,7 @@ struct LibraryView: View {
                             onUpdateModpack: { instance in
                                 Task { _ = await viewModel.applyModpackUpdate(for: instance) }
                             },
-                            onOpenFolder: { openURL(viewModel.gameDirectoryURL(for: $0)) },
+                            onOpenFolder: { viewModel.openGameFolder(for: $0) },
                             onRequestDelete: { viewModel.instancePendingDeletion = $0 }
                         )
                     }
@@ -130,8 +131,12 @@ struct LibraryView: View {
                     ZStack {
                         Color.black.opacity(0.25)
                         VStack(spacing: BlocksmithSpacing.sm) {
-                            ProgressView()
-                            Text("Importing modpack archive…")
+                            CircularProgressRing(
+                                progress: viewModel.archiveImportProgress?.fractionCompleted ?? 0.05,
+                                size: 46,
+                                lineWidth: 4
+                            )
+                            Text(importProgressSubtitle)
                                 .font(.headline)
                         }
                         .padding(BlocksmithSpacing.xl)
@@ -201,28 +206,6 @@ struct LibraryView: View {
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("Reload instances from storage")
-
-                Button {
-                    viewModel.isPresentingModpackBrowser = true
-                } label: {
-                    Label("Modpacks", systemImage: "shippingbox")
-                }
-                .help("Browse and install Modrinth or CurseForge modpacks")
-
-                Button {
-                    viewModel.isPresentingImportPicker = true
-                } label: {
-                    Label("Import", systemImage: "square.and.arrow.down")
-                }
-                .help("Import a .mrpack, CurseForge, Prism/MultiMC, or .blocksmith.zip archive")
-
-                Button {
-                    viewModel.isPresentingNewInstanceSheet = true
-                } label: {
-                    Label("New Instance", systemImage: "plus")
-                }
-                .keyboardShortcut("n", modifiers: .command)
-                .help("Create a new Minecraft instance")
             }
         }
         .task {
@@ -403,19 +386,100 @@ struct LibraryView: View {
             ContentUnavailableView {
                 Label("No Instances", systemImage: "cube.transparent")
             } description: {
-                Text("Create an independent Minecraft instance to get started.")
+                Text("Create an independent Minecraft instance or import an existing modpack archive to get started.")
             } actions: {
                 HStack(spacing: BlocksmithSpacing.sm) {
-                    Button("New Instance") {
+                    Button {
                         viewModel.isPresentingNewInstanceSheet = true
+                    } label: {
+                        Label("New Instance", systemImage: "plus")
                     }
                     .buttonStyle(.borderedProminent)
 
-                    Button("Add Sample Instance") {
-                        Task { await viewModel.createSampleInstance() }
+                    Button {
+                        viewModel.isPresentingModpackBrowser = true
+                    } label: {
+                        Label("Browse Modpacks", systemImage: "shippingbox")
                     }
+                    .buttonStyle(.bordered)
                 }
             }
         }
+    }
+
+    private var libraryActionBar: some View {
+        HStack(spacing: BlocksmithSpacing.sm) {
+            Text(libraryCountSummary)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize()
+
+            Spacer()
+
+            if section == .libraryModpacks {
+                Button {
+                    viewModel.isPresentingImportPicker = true
+                } label: {
+                    Label("Import Archive…", systemImage: "square.and.arrow.down")
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    viewModel.isPresentingModpackBrowser = true
+                } label: {
+                    Label("Browse Modpacks", systemImage: "shippingbox.fill")
+                }
+                .buttonStyle(.borderedProminent)
+            } else {
+                Button {
+                    viewModel.isPresentingModpackBrowser = true
+                } label: {
+                    Label("Browse Modpacks", systemImage: "shippingbox")
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    viewModel.isPresentingImportPicker = true
+                } label: {
+                    Label("Import…", systemImage: "square.and.arrow.down")
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    viewModel.isPresentingNewInstanceSheet = true
+                } label: {
+                    Label("New Instance", systemImage: "plus")
+                }
+                .keyboardShortcut("n", modifiers: .command)
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(.horizontal, BlocksmithSpacing.lg)
+        .padding(.vertical, BlocksmithSpacing.sm)
+        .background(.quaternary.opacity(0.35))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var libraryCountSummary: String {
+        let count = displayedInstances.count
+        let isFiltered = !viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let noun = section == .libraryModpacks
+            ? (count == 1 ? "modpack" : "modpacks")
+            : (count == 1 ? "instance" : "instances")
+
+        if count == 0 {
+            return isFiltered ? "No matching \(noun)" : "No \(noun)"
+        }
+        return isFiltered ? "\(count) matching \(noun)" : "\(count) \(noun)"
+    }
+
+    private var importProgressSubtitle: String {
+        guard let progress = viewModel.archiveImportProgress else {
+            return "Importing modpack archive…"
+        }
+        if progress.stage == .downloadingFiles && progress.totalFiles > 0 {
+            return "Downloading files (\(progress.completedFiles)/\(progress.totalFiles))…"
+        }
+        return "\(progress.stage.displayTitle)…"
     }
 }
