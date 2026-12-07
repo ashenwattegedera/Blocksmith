@@ -79,15 +79,19 @@ public struct ResolvedProcessorInvocation: Sendable, Equatable {
     public let jarCoordinate: MavenCoordinate
     public let classpathCoordinates: [MavenCoordinate]
     public let arguments: [String]
+    /// Expected outputs keyed by absolute file path, mapped to their lowercase SHA-1 hex digest.
+    public let outputs: [String: String]
 
     public init(
         jarCoordinate: MavenCoordinate,
         classpathCoordinates: [MavenCoordinate],
-        arguments: [String]
+        arguments: [String],
+        outputs: [String: String] = [:]
     ) {
         self.jarCoordinate = jarCoordinate
         self.classpathCoordinates = classpathCoordinates
         self.arguments = arguments
+        self.outputs = outputs
     }
 }
 
@@ -128,11 +132,42 @@ public enum ForgeProcessorResolver: Sendable {
                 )
             }
 
+            var resolvedOutputs: [String: String] = [:]
+            for (rawPath, rawHash) in processor.outputs ?? [:] {
+                let outputPath = try resolveToken(
+                    rawPath,
+                    dataValues: resolvedData,
+                    librariesRootURL: librariesRootURL,
+                    extractedInstallerDirectoryURL: extractedInstallerDirectoryURL
+                )
+                let expectedHash = try resolveToken(
+                    rawHash,
+                    dataValues: resolvedData,
+                    librariesRootURL: librariesRootURL,
+                    extractedInstallerDirectoryURL: extractedInstallerDirectoryURL
+                )
+                // Outputs are read back for verification, so they must stay inside the directories
+                // the installer writes to, and must declare a real SHA-1 digest.
+                guard isPath(outputPath, inside: librariesRootURL)
+                    || isPath(outputPath, inside: extractedInstallerDirectoryURL) else {
+                    throw MinecraftError.unsafeArtifactPath(outputPath)
+                }
+                let normalizedHash = expectedHash.lowercased()
+                guard normalizedHash.count == 40, normalizedHash.allSatisfy(\.isHexDigit) else {
+                    throw MinecraftError.invalidMetadata(
+                        versionID: profile.version,
+                        reason: "Processor output \(rawPath) declares an invalid SHA-1 \"\(expectedHash)\"."
+                    )
+                }
+                resolvedOutputs[outputPath] = normalizedHash
+            }
+
             invocations.append(
                 ResolvedProcessorInvocation(
                     jarCoordinate: jarCoord,
                     classpathCoordinates: classpathCoords,
-                    arguments: resolvedArgs
+                    arguments: resolvedArgs,
+                    outputs: resolvedOutputs
                 )
             )
         }
@@ -158,6 +193,9 @@ public enum ForgeProcessorResolver: Sendable {
 
         if rawToken.hasPrefix("/") {
             let trimmed = String(rawToken.dropFirst())
+            guard ArchivePathValidator.isSafeRelativePath(trimmed) else {
+                throw MinecraftError.unsafeArtifactPath(rawToken)
+            }
             return appendRelativePath(trimmed, to: extractedInstallerDirectoryURL).standardizedFileURL.path
         }
 
@@ -166,6 +204,15 @@ public enum ForgeProcessorResolver: Sendable {
             output = output.replacingOccurrences(of: "{\(key)}", with: replacement)
         }
         return output
+    }
+
+    /// Returns `true` when the absolute `path` lies strictly inside `directory` after normalization.
+    private static func isPath(_ path: String, inside directory: URL) -> Bool {
+        guard path.hasPrefix("/") else { return false }
+        let standardizedPath = URL(fileURLWithPath: path).standardizedFileURL.path
+        let directoryPath = directory.standardizedFileURL.path
+        let directoryPrefix = directoryPath.hasSuffix("/") ? directoryPath : directoryPath + "/"
+        return standardizedPath.hasPrefix(directoryPrefix)
     }
 
     private static func appendRelativePath(_ relativePath: String, to baseURL: URL) -> URL {

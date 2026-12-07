@@ -91,7 +91,11 @@ final class ModpackPipelineIntegrationTests: XCTestCase {
         let settingsRepo = FileSettingsRepository(paths: paths)
         let contentRepo = FileInstanceContentRepository(paths: paths)
         let downloader = DownloadEngine(httpClient: httpClient, paths: paths, logger: PackPipelineSilentLogger())
-        let archiveProcessor = ModpackArchiveProcessor(paths: paths, logger: PackPipelineSilentLogger())
+        let archiveProcessor = ModpackArchiveProcessor(
+            paths: paths,
+            logger: PackPipelineSilentLogger(),
+            allowedDownloadHosts: ["cdn.test"]
+        )
         let modrinthProvider = ModrinthModpackProvider(
             httpClient: httpClient,
             downloader: downloader,
@@ -186,7 +190,11 @@ final class ModpackPipelineIntegrationTests: XCTestCase {
         )
         let coordinator = ModpackCoordinator(
             providerRegistry: ModpackProviderRegistry(providers: [LocalArchiveModpackProvider(), PrismMultiMCModpackProvider(), cfProvider]),
-            archiveHandler: ModpackArchiveProcessor(paths: paths, logger: PackPipelineSilentLogger()),
+            archiveHandler: ModpackArchiveProcessor(
+                paths: paths,
+                logger: PackPipelineSilentLogger(),
+                allowedDownloadHosts: ["cdn.test"]
+            ),
             curseForgeFileResolver: cfProvider,
             instanceRepository: instanceRepo,
             settingsRepository: settingsRepo,

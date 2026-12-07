@@ -11,19 +11,35 @@ public enum ArchivePathValidator: Sendable {
                 continue
             }
 
-            if trimmed.contains("\0") || trimmed.contains("\\") || trimmed.hasPrefix("/") {
-                throw InstanceError.unsafeArchiveEntry(path: trimmed)
-            }
-
-            if hasWindowsDrivePrefix(trimmed) {
-                throw InstanceError.unsafeArchiveEntry(path: trimmed)
-            }
-
-            let segments = trimmed.split(separator: "/", omittingEmptySubsequences: false)
-            if segments.contains("..") {
+            guard isSafeRelativePath(trimmed) else {
                 throw InstanceError.unsafeArchiveEntry(path: trimmed)
             }
         }
+    }
+
+    /// Returns `true` when `path` is a non-empty relative path that cannot escape the directory it
+    /// is appended to: no NUL bytes, backslashes, absolute or drive-letter prefixes, or `..` segments.
+    public static func isSafeRelativePath(_ path: String) -> Bool {
+        guard !path.isEmpty,
+              !path.contains("\0"),
+              !path.contains("\\"),
+              !path.hasPrefix("/"),
+              !hasWindowsDrivePrefix(path) else {
+            return false
+        }
+        let segments = path.split(separator: "/", omittingEmptySubsequences: false)
+        return !segments.contains("..")
+    }
+
+    /// Returns `true` when `name` can be used as exactly one path component (for example a version ID
+    /// that becomes a directory name): non-empty, not `.` or `..`, and free of separators or NUL bytes.
+    public static func isSafePathComponent(_ name: String) -> Bool {
+        !name.isEmpty
+            && name != "."
+            && name != ".."
+            && !name.contains("/")
+            && !name.contains("\\")
+            && !name.contains("\0")
     }
 
     /// Scans `unzip -Z` detailed listing lines and rejects any symbolic-link entries (`l...`).

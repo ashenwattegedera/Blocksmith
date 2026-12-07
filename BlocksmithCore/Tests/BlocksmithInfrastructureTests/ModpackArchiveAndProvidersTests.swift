@@ -39,14 +39,14 @@ final class ModpackArchiveAndProvidersTests: XCTestCase {
               "path": "mods/sodium.jar",
               "hashes": { "sha1": "1111", "sha512": "aaaa" },
               "env": { "client": "required", "server": "unsupported" },
-              "downloads": ["https://cdn.modrinth.test/sodium.jar"],
+              "downloads": ["https://cdn.modrinth.com/data/AANobbMI/versions/1.0/sodium.jar"],
               "fileSize": 1024
             },
             {
               "path": "mods/server-only.jar",
               "hashes": { "sha1": "2222", "sha512": "bbbb" },
               "env": { "client": "unsupported", "server": "required" },
-              "downloads": ["https://cdn.modrinth.test/server-only.jar"],
+              "downloads": ["https://cdn.modrinth.com/data/server/versions/1.0/server-only.jar"],
               "fileSize": 512
             }
           ],
@@ -255,6 +255,87 @@ final class ModpackArchiveAndProvidersTests: XCTestCase {
             }
             XCTAssertEqual(badPath, "../../outside.jar")
         }
+    }
+
+    func testMrpackRejectsDownloadsFromDisallowedHostsOrInsecureSchemes() async throws {
+        let processor = ModpackArchiveProcessor(paths: paths, logger: ModpackInfraSilentLogger())
+
+        let rejectedURLs = [
+            "https://evil.example.com/mod.jar",
+            "http://cdn.modrinth.com/data/x/mod.jar",
+            "file:///etc/passwd",
+            "https://user:secret@cdn.modrinth.com/data/x/mod.jar",
+            "https://cdn.modrinth.com:8443/data/x/mod.jar",
+        ]
+        for downloadURL in rejectedURLs {
+            let mrpackURL = try makeSingleFileMrpack(
+                named: "host-\(UUID().uuidString)",
+                hashesJSON: #"{ "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709" }"#,
+                downloadsJSON: "[\"\(downloadURL)\"]"
+            )
+            let staging = try await processor.createStagingDirectory(prefix: "host-check")
+            do {
+                _ = try await processor.inspectAndExtractArchive(at: mrpackURL, into: staging)
+                XCTFail("Expected \(downloadURL) to be rejected")
+            } catch ModpackError.invalidManifest(let format, let reason) {
+                XCTAssertEqual(format, .modrinthMrpack)
+                XCTAssertTrue(reason.contains("allowed host"), reason)
+            }
+        }
+    }
+
+    func testMrpackDropsDisallowedMirrorsButKeepsAllowedOnes() async throws {
+        let processor = ModpackArchiveProcessor(paths: paths, logger: ModpackInfraSilentLogger())
+        let mrpackURL = try makeSingleFileMrpack(
+            named: "mixed-mirrors",
+            hashesJSON: #"{ "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709" }"#,
+            downloadsJSON: #"["https://evil.example.com/mod.jar", "https://GitHub.com:443/owner/repo/releases/download/v1/mod.jar"]"#
+        )
+        let staging = try await processor.createStagingDirectory(prefix: "mixed-mirrors")
+        let parsed = try await processor.inspectAndExtractArchive(at: mrpackURL, into: staging)
+
+        XCTAssertEqual(
+            parsed.files.first?.downloads.map(\.absoluteString),
+            ["https://GitHub.com:443/owner/repo/releases/download/v1/mod.jar"]
+        )
+    }
+
+    func testMrpackRejectsFilesWithoutHashes() async throws {
+        let processor = ModpackArchiveProcessor(paths: paths, logger: ModpackInfraSilentLogger())
+        let mrpackURL = try makeSingleFileMrpack(
+            named: "no-hashes",
+            hashesJSON: "{}",
+            downloadsJSON: #"["https://cdn.modrinth.com/data/x/mod.jar"]"#
+        )
+        let staging = try await processor.createStagingDirectory(prefix: "no-hashes")
+
+        do {
+            _ = try await processor.inspectAndExtractArchive(at: mrpackURL, into: staging)
+            XCTFail("Expected a manifest without hashes to be rejected")
+        } catch ModpackError.invalidManifest(_, let reason) {
+            XCTAssertTrue(reason.contains("sha1 or sha512"), reason)
+        }
+    }
+
+    private func makeSingleFileMrpack(named name: String, hashesJSON: String, downloadsJSON: String) throws -> URL {
+        let sourceDir = tempRootURL.appendingPathComponent("\(name)-src", isDirectory: true)
+        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
+        let index = """
+        {
+          "formatVersion": 1,
+          "game": "minecraft",
+          "versionId": "1.0.0",
+          "name": "\(name)",
+          "files": [
+            { "path": "mods/mod.jar", "hashes": \(hashesJSON), "downloads": \(downloadsJSON) }
+          ],
+          "dependencies": { "minecraft": "1.21.4" }
+        }
+        """
+        try Data(index.utf8).write(to: sourceDir.appendingPathComponent("modrinth.index.json"))
+        let mrpackURL = tempRootURL.appendingPathComponent("\(name).mrpack")
+        try zipDirectoryContents(sourceDir, to: mrpackURL)
+        return mrpackURL
     }
 
     // MARK: - Providers & Export Round-Trip

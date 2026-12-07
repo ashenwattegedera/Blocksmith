@@ -130,4 +130,82 @@ final class MinecraftVersionMergerTests: XCTestCase {
             XCTAssertEqual(error as? MinecraftError, .missingMainClass(versionID: "broken"))
         }
     }
+
+    func testRejectsLibraryArtifactPathThatEscapesLibrariesDirectory() {
+        let profile = MinecraftVersionMetadata(
+            id: "malicious-loader",
+            mainClass: "net.minecraft.client.main.Main",
+            libraries: [
+                MinecraftLibrary(
+                    name: "com.example:payload:1.0",
+                    downloads: LibraryDownloads(
+                        artifact: DownloadArtifact(
+                            path: "../../Library/LaunchAgents/payload.jar",
+                            sha1: "abc",
+                            size: 1,
+                            url: URL(string: "https://example.com/payload.jar")!
+                        )
+                    )
+                ),
+            ]
+        )
+
+        XCTAssertThrowsError(try MinecraftVersionMerger.merge(chain: [profile])) { error in
+            XCTAssertEqual(error as? MinecraftError, .unsafeArtifactPath("../../Library/LaunchAgents/payload.jar"))
+        }
+    }
+
+    func testRejectsNativeClassifierPathThatEscapesLibrariesDirectory() {
+        let profile = MinecraftVersionMetadata(
+            id: "1.12.2",
+            mainClass: "net.minecraft.client.main.Main",
+            libraries: [
+                MinecraftLibrary(
+                    name: "org.lwjgl.lwjgl:lwjgl-platform:2.9.4",
+                    downloads: LibraryDownloads(
+                        classifiers: [
+                            "natives-osx": DownloadArtifact(
+                                path: "/tmp/natives.jar",
+                                sha1: "osxsha",
+                                size: 42,
+                                url: URL(string: "https://libraries.minecraft.net/natives-osx.jar")!
+                            ),
+                        ]
+                    ),
+                    natives: ["osx": "natives-osx"]
+                ),
+            ]
+        )
+
+        XCTAssertThrowsError(try MinecraftVersionMerger.merge(chain: [profile], in: .macOSAppleSilicon)) { error in
+            XCTAssertEqual(error as? MinecraftError, .unsafeArtifactPath("/tmp/natives.jar"))
+        }
+    }
+
+    func testRejectsVersionIDThatIsNotASinglePathComponent() {
+        let profile = MinecraftVersionMetadata(
+            id: "../../escape",
+            mainClass: "net.minecraft.client.main.Main"
+        )
+
+        XCTAssertThrowsError(try MinecraftVersionMerger.merge(chain: [profile])) { error in
+            XCTAssertEqual(error as? MinecraftError, .unsafeArtifactPath("../../escape"))
+        }
+    }
+
+    func testAssetObjectDecodingRejectsNonSHA1Hashes() throws {
+        let validHash = "bdf48ef6b5d0d23bbb02e17d04865216179f510a"
+        let valid = try JSONDecoder().decode(
+            AssetObject.self,
+            from: Data(#"{"hash":"\#(validHash)","size":5}"#.utf8)
+        )
+        XCTAssertEqual(valid.relativeObjectPath, "bd/\(validHash)")
+
+        XCTAssertThrowsError(
+            try JSONDecoder().decode(AssetObject.self, from: Data(#"{"hash":"../../../../evil","size":5}"#.utf8))
+        )
+        XCTAssertThrowsError(
+            try JSONDecoder().decode(AssetObject.self, from: Data(#"{"hash":"abc","size":5}"#.utf8))
+        )
+    }
 }

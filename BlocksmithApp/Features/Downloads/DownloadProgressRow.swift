@@ -3,6 +3,7 @@ import SwiftUI
 /// Single download transfer row with progress bar and cancel/retry actions.
 struct DownloadProgressRow: View {
     let item: DownloadItem
+    var canRetry = true
     let onCancel: () -> Void
     let onRetry: () -> Void
 
@@ -32,13 +33,16 @@ struct DownloadProgressRow: View {
                             Image(systemName: "xmark.circle")
                         }
                         .buttonStyle(.borderless)
-                        .help("Cancel download")
+                        .help("Cancel installation")
+                        .accessibilityLabel("Cancel installation")
                     } else if item.status.isFailed || item.status == .cancelled {
                         Button(action: onRetry) {
                             Image(systemName: "arrow.clockwise")
                         }
                         .buttonStyle(.borderless)
-                        .help("Retry download")
+                        .disabled(!canRetry)
+                        .help("Retry installation (verified files are reused)")
+                        .accessibilityLabel("Retry installation")
                     }
                 }
 
