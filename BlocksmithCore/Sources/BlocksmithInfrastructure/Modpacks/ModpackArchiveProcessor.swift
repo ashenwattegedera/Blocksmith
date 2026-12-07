@@ -11,11 +11,20 @@ public actor ModpackArchiveProcessor: ModpackArchiveHandling {
         "shaderpacks",
     ]
 
+    /// Download hosts permitted by the Modrinth `.mrpack` format specification.
+    public static let modrinthAllowedDownloadHosts: Set<String> = [
+        "cdn.modrinth.com",
+        "github.com",
+        "raw.githubusercontent.com",
+        "gitlab.com",
+    ]
+
     private let paths: StoragePaths
     private let subprocessRunner: SubprocessRunning
     private let logger: AppLogging
     private let zipExecutableURL: URL
     private let unzipExecutableURL: URL
+    private let allowedDownloadHosts: Set<String>
     private let jsonStore = AtomicJSONFileStore()
 
     public init(
@@ -23,13 +32,15 @@ public actor ModpackArchiveProcessor: ModpackArchiveHandling {
         subprocessRunner: SubprocessRunning = FoundationSubprocessRunner(),
         logger: AppLogging,
         zipExecutableURL: URL = URL(fileURLWithPath: "/usr/bin/zip"),
-        unzipExecutableURL: URL = URL(fileURLWithPath: "/usr/bin/unzip")
+        unzipExecutableURL: URL = URL(fileURLWithPath: "/usr/bin/unzip"),
+        allowedDownloadHosts: Set<String> = ModpackArchiveProcessor.modrinthAllowedDownloadHosts
     ) {
         self.paths = paths
         self.subprocessRunner = subprocessRunner
         self.logger = logger
         self.zipExecutableURL = zipExecutableURL
         self.unzipExecutableURL = unzipExecutableURL
+        self.allowedDownloadHosts = Set(allowedDownloadHosts.map { $0.lowercased() })
     }
 
     public func createStagingDirectory(prefix: String) async throws -> URL {
@@ -325,6 +336,14 @@ public actor ModpackArchiveProcessor: ModpackArchiveHandling {
         }
     }
 
+    /// Only HTTPS URLs whose host is on the allowlist may be used for `.mrpack` file downloads.
+    private func isAllowedDownloadURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else {
+            return false
+        }
+        return allowedDownloadHosts.contains(host)
+    }
+
     private func validateSafeRelativePath(_ path: String) throws {
         do {
             try ArchivePathValidator.validateEntryPaths([path])
@@ -405,13 +424,31 @@ public actor ModpackArchiveProcessor: ModpackArchiveHandling {
                 continue
             }
             try validateSafeRelativePath(file.path)
-            let downloadURLs = file.downloads.compactMap(URL.init(string:))
+
+            let sha1 = file.hashes.sha1?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let sha512 = file.hashes.sha512?.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard sha1?.isEmpty == false || sha512?.isEmpty == false else {
+                throw ModpackError.invalidManifest(
+                    format: .modrinthMrpack,
+                    reason: "File \(file.path) does not declare a sha1 or sha512 hash."
+                )
+            }
+
+            let downloadURLs = file.downloads
+                .compactMap(URL.init(string:))
+                .filter(isAllowedDownloadURL)
+            guard !downloadURLs.isEmpty else {
+                throw ModpackError.invalidManifest(
+                    format: .modrinthMrpack,
+                    reason: "File \(file.path) has no HTTPS download from an allowed host (\(allowedDownloadHosts.sorted().joined(separator: ", ")))."
+                )
+            }
             fileRefs.append(
                 ModpackFileReference(
                     relativePath: file.path,
                     downloads: downloadURLs,
-                    sha1: file.hashes.sha1,
-                    sha512: file.hashes.sha512,
+                    sha1: sha1?.isEmpty == false ? sha1 : nil,
+                    sha512: sha512?.isEmpty == false ? sha512 : nil,
                     fileSize: file.fileSize,
                     required: true
                 )
