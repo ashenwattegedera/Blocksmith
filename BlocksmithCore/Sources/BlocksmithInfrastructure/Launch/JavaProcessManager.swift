@@ -5,15 +5,24 @@ import BlocksmithDomain
 /// Starts and monitors `Foundation.Process` child instances using direct argument arrays,
 /// streaming `stdout`/`stderr`, writing rotating logs, and detecting crash reports on non-zero exit.
 public final class JavaProcessManager: JavaProcessManaging, Sendable {
+    /// Maximum number of undelivered events kept per process for a slow or absent consumer.
+    ///
+    /// When exceeded, the oldest events are dropped from the live stream only; the log file on
+    /// disk always receives every line.
+    public static let defaultEventBufferLimit = 10_000
+
     private let registry: ProcessRegistry
     private let logger: AppLogging
+    private let eventBufferLimit: Int
 
     public init(
         registry: ProcessRegistry = ProcessRegistry(),
-        logger: AppLogging
+        logger: AppLogging,
+        eventBufferLimit: Int = JavaProcessManager.defaultEventBufferLimit
     ) {
         self.registry = registry
         self.logger = logger
+        self.eventBufferLimit = max(1, eventBufferLimit)
     }
 
     public func isRunning(instanceID: UUID) async -> Bool {
@@ -136,7 +145,7 @@ public final class JavaProcessManager: JavaProcessManaging, Sendable {
             category: .launch
         )
 
-        return AsyncStream<ProcessEvent> { eventContinuation in
+        return AsyncStream<ProcessEvent>(bufferingPolicy: .bufferingNewest(eventBufferLimit)) { eventContinuation in
             eventContinuation.yield(
                 .started(instanceID: command.instanceID, processIdentifier: pid, timestamp: startDate)
             )
