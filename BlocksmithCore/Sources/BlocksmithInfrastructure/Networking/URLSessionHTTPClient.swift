@@ -3,7 +3,7 @@ import BlocksmithDomain
 
 /// `URLSession`-backed `HTTPClient` implementation.
 public final class URLSessionHTTPClient: HTTPClient, Sendable {
-    private static let defaultUserAgent = "Blocksmith/0.1.0 (macOS; AppleSilicon)"
+    private static let defaultUserAgent = "Blocksmith/1.0.0 (macOS; AppleSilicon)"
     private let session: URLSession
 
     public init(session: URLSession = .shared) {

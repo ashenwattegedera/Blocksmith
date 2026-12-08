@@ -72,6 +72,17 @@ final class AccountsViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isSigningIn)
         XCTAssertNil(viewModel.errorMessage)
     }
+
+    func testHostBundleEmbedsMicrosoftOAuthConfiguration() {
+        let config = OAuthConfiguration.fromEnvironment(
+            [:],
+            bundleInfo: Bundle.main.infoDictionary
+        )
+        XCTAssertTrue(config.isConfigured)
+        XCTAssertEqual(config.clientID, "98b3610c-37f7-4760-810d-4438e299e53f")
+        XCTAssertEqual(config.redirectURI.absoluteString, "blocksmith://auth/callback")
+        XCTAssertEqual(config.callbackURLScheme, "blocksmith")
+    }
 }
 
 private actor MockAccountsCoordinator: AccountCoordinating {

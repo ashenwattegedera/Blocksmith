@@ -12,7 +12,7 @@ Apple Silicon first, built around macOS interface conventions, strict module bou
 [![Platform](https://img.shields.io/badge/macOS-14.0%2B%20Sonoma-007AFF?style=flat-square&logo=apple&logoColor=white)](https://developer.apple.com/macos/)
 [![Architecture](https://img.shields.io/badge/Apple%20Silicon-arm64%20first-34C759?style=flat-square)](#architecture)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Apple%20Frameworks%20Only-5856D6?style=flat-square)](#technology-stack)
-[![Milestones](https://img.shields.io/badge/Progress-M1%E2%80%93M10%20Complete-0A84FF?style=flat-square)](#milestone-progress)
+[![Milestones](https://img.shields.io/badge/Progress-M1%E2%80%93M11%20Complete-0A84FF?style=flat-square)](#milestone-progress)
 
 </div>
 
@@ -20,9 +20,9 @@ Apple Silicon first, built around macOS interface conventions, strict module bou
 
 ## Project Status
 
-- **Current Phase:** Core launcher, authentication, mod loaders, mod management, and modpack ecosystem implemented (**M1–M10 Complete**)
-- **Next Milestone:** `M11 — Release Engineering` (Developer ID signing, `notarytool` notarization, `.dmg` packaging, release workflow)
-- **Verified Baseline:** **151 `BlocksmithCore` tests** (domain, infrastructure, application, integration) + **30 `BlocksmithAppTests`** passing with Swift 6 strict concurrency
+- **Current Phase:** **M1–M11 Complete** — Full launcher, authentication, mod loaders, mod/modpack management, and macOS release packaging
+- **Current Version:** `v1.0.0` ([CHANGELOG.md](CHANGELOG.md))
+- **Verified Baseline:** **153 `BlocksmithCore` tests** (domain, infrastructure, application, integration) + **32 `BlocksmithAppTests`** passing with Swift 6 strict concurrency
 
 ---
 
@@ -94,19 +94,17 @@ flowchart TB
 - **System Java (for launching Minecraft):** One or more JDKs installed (Java 8, 17, or 21+ discoverable via `/usr/libexec/java_home -V`)
 
 ### Provider Credentials
-Installing versions, loaders (Fabric, Quilt, Forge, NeoForge), and Modrinth content needs no credentials. **Launching Minecraft requires a signed-in Microsoft account**, and Microsoft sign-in requires an OAuth client ID that you supply. CurseForge browsing is optional and needs an API key.
+Installing versions, loaders (Fabric, Quilt, Forge, NeoForge), and Modrinth content needs no credentials. **Launching Minecraft requires a signed-in Microsoft account** — Blocksmith `v1.0.0` ships with its Mojang-approved public `BlocksmithMicrosoftClientID` and `blocksmith://auth/callback` URL scheme preconfigured in `BlocksmithApp/Info.plist`. CurseForge browsing is optional and requires an API key.
 
-| Feature | Required for | Environment Variable | `Info.plist` Key |
+| Feature | Required for | Environment Variable | `Info.plist` / Build Setting |
 | --- | --- | --- | --- |
-| Microsoft OAuth Client ID | Sign-in and launching | `BLOCKSMITH_MICROSOFT_CLIENT_ID` | `BlocksmithMicrosoftClientID` |
-| Microsoft OAuth Redirect URI (optional, defaults to `blocksmith://auth/callback`) | Sign-in | `BLOCKSMITH_MICROSOFT_REDIRECT_URI` | `BlocksmithMicrosoftRedirectURI` |
-| CurseForge Core v1 API Key | CurseForge mods and modpacks | `BLOCKSMITH_CURSEFORGE_API_KEY` | `BlocksmithCurseForgeAPIKey` |
+| Microsoft OAuth Client ID (preconfigured) | Sign-in and launching | `BLOCKSMITH_MICROSOFT_CLIENT_ID` | `BlocksmithMicrosoftClientID` (`BLOCKSMITH_MICROSOFT_CLIENT_ID`) |
+| Microsoft OAuth Redirect URI (`blocksmith://auth/callback`) | Sign-in | `BLOCKSMITH_MICROSOFT_REDIRECT_URI` | `BlocksmithMicrosoftRedirectURI` |
+| CurseForge Core v1 API Key | CurseForge mods and modpacks | `BLOCKSMITH_CURSEFORGE_API_KEY` | `BlocksmithCurseForgeAPIKey` (`BLOCKSMITH_CURSEFORGE_API_KEY`) |
 
-- **Client ID:** register a public client ("Mobile and desktop applications") in Microsoft Entra ID with the redirect URI above. Minecraft Services may also require your application to be approved before it can request Minecraft tokens.
-- **Environment variables** are read only when the app is started from Xcode (set them under *Product › Scheme › Edit Scheme › Run › Environment Variables*) or from a terminal. Apps opened from Finder do not inherit them, so release builds should use the `Info.plist` keys.
-- Values are read at app start; restart Blocksmith after changing them.
+- **Override or custom builds:** Passing environment variables at terminal/Xcode launch overrides `Info.plist`, or pass `BLOCKSMITH_MICROSOFT_CLIENT_ID=...` / `BLOCKSMITH_CURSEFORGE_API_KEY=...` when packaging with `scripts/package_release.sh`.
 
-### Build & Run Tests
+### Build, Test & Package
 
 ```bash
 # Run all BlocksmithCore unit & offline integration suites
@@ -114,6 +112,9 @@ swift test --package-path BlocksmithCore
 
 # Build and run the macOS app & UI ViewModel tests
 xcodebuild clean test -project Blocksmith.xcodeproj -scheme Blocksmith -destination 'platform=macOS,arch=arm64'
+
+# Package Blocksmith.app, .dmg, .zip, and SHA256SUMS.txt into build/release/
+./scripts/package_release.sh --version 1.0.0
 ```
 
 Or open `Blocksmith.xcodeproj` in Xcode, select the **Blocksmith** scheme (`My Mac`), and press **`⌘R`** to launch or **`⌘U`** to run tests.
@@ -134,7 +135,7 @@ Or open `Blocksmith.xcodeproj` in Xcode, select the **Blocksmith** scheme (`My M
 | **M8 — Mod Loaders** | `ModLoaderRegistry` + Vanilla, Fabric, Quilt, Forge, and NeoForge adapters | Done |
 | **M9 — Mod Management** | Modrinth & CurseForge mod/pack search, SHA-512 checks, dependency resolver, `.disabled` toggles | Done |
 | **M10 — Modpack Ecosystem** | `.mrpack` / CurseForge / Prism / MultiMC import, drag-and-drop, update diffing, `.mrpack` export | Done |
-| **M11 — Release Engineering** | Developer ID signing, notarization, `.dmg` packaging, release workflow | Queued |
+| **M11 — Release Engineering** | Preconfigured OAuth plist, entitlements, `.dmg`/`.zip` packaging script, release CI & docs | Done |
 
 ---
 
@@ -162,8 +163,10 @@ Blocksmith/
 │   │   └── BlocksmithInfrastructure/   # Networking, crypto, JSON/ZIP storage, java_home, Process, Keychain
 │   └── Tests/                          # Domain, Application, Infrastructure & Integration tests
 ├── Fixtures/                           # Recorded Mojang & Fabric JSON fixtures for offline tests
-├── Documentation/                      # Architecture specs, ADRs, icon assets, roadmap
-└── .github/workflows/ci.yml            # Apple Silicon CI verification workflow
+├── Documentation/                      # Architecture specs, ADRs, release & troubleshooting guides
+├── scripts/                            # Release packaging, signing, and notarization scripts
+├── CHANGELOG.md                        # Versioned release notes
+└── .github/workflows/                  # Apple Silicon CI & macOS Release workflows
 ```
 
 ---
@@ -175,9 +178,13 @@ Blocksmith/
 | [Architecture Specification](Documentation/ARCHITECTURE.md) | Layered modular monolith, module contracts, pipelines, Swift 6 concurrency |
 | [Data Format & Storage](Documentation/DATA_FORMAT.md) | `Application Support` directory layout, JSON schemas, Keychain contract, staging |
 | [Implementation Roadmap](Documentation/ROADMAP.md) | Milestones M1–M11, MVP acceptance criteria, risk register, Git workflow |
+| [Release Engineering](Documentation/RELEASE_ENGINEERING.md) | Signing, `notarytool` notarization, `Info.plist`/entitlements, `.dmg`/`.zip` packaging |
+| [Troubleshooting Guide](Documentation/TROUBLESHOOTING.md) | Gatekeeper bypass for unsigned builds, Java/Rosetta 2, sign-in, logs & paths |
+| [Portable Mode Plan](Documentation/PORTABLE_MODE.md) | Post-M11 feasibility study and phased plan for self-contained portable data roots |
 | [Testing Strategy](Documentation/TESTING_STRATEGY.md) | Unit, integration, Zip-slip/process security tests, mocking & CI blueprint |
 | [Coding Conventions](Documentation/CODING_CONVENTIONS.md) | Swift 6 concurrency rules, import boundaries, MVVM patterns, logging security |
 | [Architecture Decision Records](Documentation/DECISIONS/README.md) | Index of ADR-001 through ADR-011 |
+| [Changelog](CHANGELOG.md) | Release history and feature summary for `v1.0.0` |
 
 ---
 
