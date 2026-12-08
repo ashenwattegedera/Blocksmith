@@ -47,6 +47,20 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertNotNil(viewModel.errorMessage)
         XCTAssertNil(viewModel.statusMessage)
     }
+
+    func testSettingsTabDefaultsAndMetadata() {
+        let coordinator = MockSettingsCoordinator(
+            storageRootURL: URL(fileURLWithPath: "/tmp/blocksmith-settings-test", isDirectory: true)
+        )
+        let viewModel = SettingsViewModel(settingsCoordinator: coordinator)
+
+        XCTAssertEqual(viewModel.selectedTab, .general)
+        XCTAssertEqual(SettingsTab.allCases.count, 5)
+        for tab in SettingsTab.allCases {
+            XCTAssertFalse(tab.title.isEmpty)
+            XCTAssertFalse(tab.systemImage.isEmpty)
+        }
+    }
 }
 
 actor MockSettingsCoordinator: SettingsCoordinating {
