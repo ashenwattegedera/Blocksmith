@@ -66,8 +66,21 @@ final class DownloadsViewModel {
         items.filter { $0.status.isActive }.count
     }
 
+    var completedCount: Int {
+        items.filter { $0.status == .completed }.count
+    }
+
     var failedCount: Int {
         items.filter { $0.status.isFailed }.count
+    }
+
+    var isInstallationComplete: Bool {
+        !isInstalling
+            && errorMessage == nil
+            && failedCount == 0
+            && activeCount == 0
+            && !items.contains { $0.status == .cancelled }
+            && ((!items.isEmpty && completedCount == items.count) || currentStage == .completed)
     }
 
     var overallProgress: Double {
@@ -124,6 +137,10 @@ final class DownloadsViewModel {
 
     func clearCompleted() {
         items.removeAll { $0.status.isFinished }
+        if items.isEmpty && !isInstalling {
+            currentStage = nil
+            activeInstanceName = nil
+        }
     }
 
     /// Starts an asynchronous 7-stage installation/verification run for the given instance.

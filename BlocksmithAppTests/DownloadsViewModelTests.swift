@@ -344,6 +344,94 @@ final class DownloadsViewModelTests: XCTestCase {
         viewModel.cancelAll()
     }
 
+    func testCompletionStateAndClearCompletedResetsSummary() async {
+        let instance = MinecraftInstance(name: "FO", gameVersion: "1.21.4")
+        let requestID = UUID()
+        let coordinator = MockInstallationCoordinator { _, _, _ in
+            AsyncThrowingStream { continuation in
+                continuation.yield(
+                    InstallationProgressEvent(
+                        instanceID: instance.id,
+                        stage: .downloadingArtifacts,
+                        completedFiles: 0,
+                        totalFiles: 1,
+                        currentFileEvent: DownloadBatchEvent(
+                            requestID: requestID,
+                            title: "client.jar",
+                            subtitle: "Minecraft Client",
+                            category: .client,
+                            bytesReceived: 128,
+                            totalBytes: 256,
+                            state: .downloading,
+                            completedCount: 0,
+                            totalCount: 1
+                        )
+                    )
+                )
+                continuation.yield(
+                    InstallationProgressEvent(
+                        instanceID: instance.id,
+                        stage: .completed,
+                        completedFiles: 1,
+                        totalFiles: 1,
+                        currentFileEvent: DownloadBatchEvent(
+                            requestID: requestID,
+                            title: "client.jar",
+                            subtitle: "Minecraft Client",
+                            category: .client,
+                            bytesReceived: 256,
+                            totalBytes: 256,
+                            state: .completed(wasCacheHit: false),
+                            completedCount: 1,
+                            totalCount: 1
+                        )
+                    )
+                )
+                continuation.finish()
+            }
+        }
+
+        let viewModel = DownloadsViewModel(installationCoordinator: coordinator)
+        viewModel.startInstallation(for: instance)
+        XCTAssertFalse(viewModel.isInstallationComplete)
+
+        await waitUntil { !viewModel.isInstalling }
+        XCTAssertTrue(viewModel.isInstallationComplete)
+        XCTAssertEqual(viewModel.completedCount, 1)
+
+        viewModel.clearCompleted()
+        XCTAssertTrue(viewModel.items.isEmpty)
+        XCTAssertNil(viewModel.currentStage)
+        XCTAssertNil(viewModel.activeInstanceName)
+        XCTAssertFalse(viewModel.isInstallationComplete)
+
+        let failedViewModel = DownloadsViewModel(
+            items: [
+                DownloadItem(
+                    title: "failed.jar",
+                    subtitle: "Library",
+                    bytesReceived: 0,
+                    totalBytes: 100,
+                    status: .failed("Checksum mismatch")
+                )
+            ]
+        )
+        XCTAssertFalse(failedViewModel.isInstallationComplete)
+
+        let cancelledViewModel = DownloadsViewModel(
+            items: [
+                DownloadItem(
+                    title: "cancelled.jar",
+                    subtitle: "Library",
+                    bytesReceived: 50,
+                    totalBytes: 100,
+                    status: .cancelled
+                )
+            ]
+        )
+        XCTAssertFalse(cancelledViewModel.isInstallationComplete)
+    }
+
     private func waitUntil(condition: @MainActor () -> Bool) async {
         for _ in 0..<200 {
             if condition() {
