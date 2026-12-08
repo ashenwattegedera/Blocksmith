@@ -18,6 +18,7 @@ struct DownloadsView: View {
 
             if viewModel.filteredItems.isEmpty && !viewModel.isInstalling {
                 emptyStateView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: BlocksmithSpacing.xs) {
@@ -32,6 +33,7 @@ struct DownloadsView: View {
                     }
                     .padding(BlocksmithSpacing.lg)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .navigationTitle("Downloads")
@@ -43,62 +45,104 @@ struct DownloadsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-
-                Button("Cancel All") {
-                    viewModel.cancelAll()
-                }
-                .disabled(!viewModel.isInstalling && viewModel.activeCount == 0)
-
-                Button("Clear Finished") {
-                    viewModel.clearCompleted()
-                }
-                .disabled(!viewModel.items.contains { $0.status.isFinished })
+                .labelsHidden()
             }
         }
     }
 
     private var batchSummaryBar: some View {
         VStack(alignment: .leading, spacing: BlocksmithSpacing.xs) {
-            HStack {
-                SectionHeader(
-                    title: viewModel.activeInstanceName.map { "Installing \($0)" } ?? "Installation Progress",
-                    subtitle: summarySubtitle
-                )
+            if viewModel.isInstallationComplete {
+                HStack(spacing: BlocksmithSpacing.sm) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.green)
 
-                Spacer()
+                    SectionHeader(
+                        title: viewModel.activeInstanceName.map { "\($0) Ready" } ?? "Installation Complete",
+                        subtitle: completedSubtitle
+                    )
 
-                Text("\(Int(viewModel.overallProgress * 100))%")
-                    .font(.headline.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    Spacer()
 
-                if viewModel.isInstalling || viewModel.activeCount > 0 {
-                    Button("Cancel All", role: .destructive) {
-                        viewModel.cancelAll()
+                    StatusBadge(text: "Complete", systemImage: "checkmark.circle.fill", tint: .green)
+
+                    if !viewModel.items.isEmpty {
+                        Button("Clear Finished") {
+                            viewModel.clearCompleted()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
 
-                if viewModel.items.contains(where: { $0.status.isFinished }) {
-                    Button("Clear Finished") {
-                        viewModel.clearCompleted()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-            }
-
-            if viewModel.isInstalling && viewModel.items.isEmpty {
-                ProgressView()
+                ProgressView(value: 1.0)
                     .progressViewStyle(.linear)
+                    .tint(.green)
             } else {
-                ProgressView(value: viewModel.overallProgress)
-                    .progressViewStyle(.linear)
+                HStack(spacing: BlocksmithSpacing.sm) {
+                    if !viewModel.isInstalling && viewModel.failedCount > 0 {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.title3)
+                            .foregroundStyle(.orange)
+                    }
+
+                    SectionHeader(
+                        title: activeSummaryTitle,
+                        subtitle: summarySubtitle
+                    )
+
+                    Spacer()
+
+                    Text("\(Int(viewModel.overallProgress * 100))%")
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+
+                    if viewModel.isInstalling || viewModel.activeCount > 0 {
+                        Button("Cancel All", role: .destructive) {
+                            viewModel.cancelAll()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    if viewModel.items.contains(where: { $0.status.isFinished }) {
+                        Button("Clear Finished") {
+                            viewModel.clearCompleted()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+
+                if viewModel.isInstalling && viewModel.items.isEmpty {
+                    ProgressView()
+                        .progressViewStyle(.linear)
+                } else {
+                    ProgressView(value: viewModel.overallProgress)
+                        .progressViewStyle(.linear)
+                }
             }
         }
         .padding(.horizontal, BlocksmithSpacing.lg)
         .padding(.vertical, BlocksmithSpacing.md)
         .background(.quaternary.opacity(0.4))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var activeSummaryTitle: String {
+        if !viewModel.isInstalling && viewModel.failedCount > 0 {
+            return viewModel.activeInstanceName.map { "\($0) Incomplete" } ?? "Installation Incomplete"
+        }
+        return viewModel.activeInstanceName.map { "Installing \($0)" } ?? "Installation Progress"
+    }
+
+    private var completedSubtitle: String {
+        if viewModel.completedCount > 0 {
+            let count = viewModel.completedCount.formatted()
+            return "\(count) \(viewModel.completedCount == 1 ? "file" : "files") verified · Ready to play"
+        }
+        return "All required files verified · Ready to play"
     }
 
     private var summarySubtitle: String {
@@ -121,17 +165,55 @@ struct DownloadsView: View {
         .padding(.horizontal, BlocksmithSpacing.lg)
         .padding(.vertical, BlocksmithSpacing.sm)
         .background(.red.opacity(0.1))
+        .fixedSize(horizontal: false, vertical: true)
     }
 
+    @ViewBuilder
     private var emptyStateView: some View {
-        ContentUnavailableView(
-            viewModel.items.isEmpty ? "No Active Downloads" : "No Matching Transfers",
-            systemImage: "arrow.down.circle",
-            description: Text(
-                viewModel.items.isEmpty
-                    ? "Select an instance and choose Install / Verify Files to download Minecraft artifacts."
-                    : "No transfers match the selected filter."
+        if viewModel.isInstallationComplete && viewModel.filter == .active {
+            ContentUnavailableView {
+                Label("All Downloads Complete", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            } description: {
+                Text(
+                    viewModel.completedCount > 0
+                        ? "\(viewModel.completedCount.formatted()) \(viewModel.completedCount == 1 ? "file" : "files") downloaded and verified. No active transfers remaining."
+                        : "All required files are downloaded and verified. No active transfers remaining."
+                )
+            } actions: {
+                HStack(spacing: BlocksmithSpacing.sm) {
+                    if viewModel.completedCount > 0 {
+                        Button("View Completed (\(viewModel.completedCount.formatted()))") {
+                            viewModel.filter = .completed
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+
+                    if !viewModel.items.isEmpty {
+                        Button("Clear Finished") {
+                            viewModel.clearCompleted()
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            }
+        } else if viewModel.items.isEmpty {
+            ContentUnavailableView(
+                "No Active Downloads",
+                systemImage: "arrow.down.circle",
+                description: Text("Select an instance and choose Install / Verify Files to download Minecraft artifacts.")
             )
-        )
+        } else {
+            ContentUnavailableView {
+                Label("No Matching Transfers", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text("No transfers match the selected filter.")
+            } actions: {
+                Button("Show All (\(viewModel.items.count.formatted()))") {
+                    viewModel.filter = .all
+                }
+                .buttonStyle(.bordered)
+            }
+        }
     }
 }
