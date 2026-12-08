@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BlocksmithCurseForgeAPIKey</key>
+	<string>$(BLOCKSMITH_CURSEFORGE_API_KEY)</string>
+	<key>BlocksmithMicrosoftClientID</key>
+	<string>$(BLOCKSMITH_MICROSOFT_CLIENT_ID)</string>
+	<key>BlocksmithMicrosoftRedirectURI</key>
+	<string>blocksmith://auth/callback</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.blocksmith.launcher.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>blocksmith</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
