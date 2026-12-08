@@ -15,22 +15,52 @@ struct InstanceEditorView: View {
 
             Divider()
 
-            TabView(selection: $viewModel.selectedTab) {
-                ForEach(InstanceEditorTab.allCases) { tab in
-                    tabContent(for: tab)
-                        .tabItem {
-                            Label(tab.title, systemImage: tab.systemImage)
-                        }
-                        .tag(tab)
-                }
+            HStack(spacing: 0) {
+                sidebarRail
+
+                Divider()
+
+                tabContent(for: viewModel.selectedTab)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(.top, BlocksmithSpacing.xs)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Divider()
 
             footerBar
         }
-        .frame(width: 600, height: 480)
+        .frame(width: 720, height: 520)
+    }
+
+    private var sidebarRail: some View {
+        VStack(alignment: .leading, spacing: BlocksmithSpacing.xxs) {
+            ForEach(InstanceEditorTab.allCases) { tab in
+                let isSelected = viewModel.selectedTab == tab
+                Button {
+                    viewModel.selectedTab = tab
+                } label: {
+                    Label(tab.title, systemImage: tab.systemImage)
+                        .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, BlocksmithSpacing.sm)
+                        .padding(.vertical, BlocksmithSpacing.xs)
+                        .foregroundStyle(isSelected ? Color.accentColor : .primary)
+                        .background(
+                            isSelected ? Color.accentColor.opacity(0.16) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: BlocksmithRadius.sm)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: BlocksmithRadius.sm))
+                }
+                .buttonStyle(.plain)
+            }
+
+            Spacer()
+        }
+        .padding(BlocksmithSpacing.sm)
+        .frame(width: 170)
+        .frame(maxHeight: .infinity)
+        .background(.quaternary.opacity(0.25))
     }
 
     private var headerBar: some View {
@@ -54,6 +84,7 @@ struct InstanceEditorView: View {
         }
         .padding(.horizontal, BlocksmithSpacing.lg)
         .padding(.vertical, BlocksmithSpacing.sm)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -109,5 +140,6 @@ struct InstanceEditorView: View {
         }
         .padding(.horizontal, BlocksmithSpacing.lg)
         .padding(.vertical, BlocksmithSpacing.sm)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

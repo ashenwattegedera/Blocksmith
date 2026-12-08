@@ -10,41 +10,70 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabView {
-                generalTab
-                    .tabItem {
-                        Label("General", systemImage: "gearshape")
-                    }
+            HStack(spacing: 0) {
+                sidebarRail
 
-                minecraftTab
-                    .tabItem {
-                        Label("Minecraft", systemImage: "cube")
-                    }
+                Divider()
 
-                javaTab
-                    .tabItem {
-                        Label("Java", systemImage: "cup.and.saucer")
-                    }
-
-                downloadsTab
-                    .tabItem {
-                        Label("Downloads", systemImage: "arrow.down.circle")
-                    }
-
-                storageTab
-                    .tabItem {
-                        Label("Storage", systemImage: "internaldrive")
-                    }
+                tabContent(for: viewModel.selectedTab)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(.top, BlocksmithSpacing.xs)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Divider()
 
             footerBar
         }
-        .frame(width: 560, height: 390)
+        .frame(width: 680, height: 440)
         .task {
             await viewModel.load()
+        }
+    }
+
+    private var sidebarRail: some View {
+        VStack(alignment: .leading, spacing: BlocksmithSpacing.xxs) {
+            ForEach(SettingsTab.allCases) { tab in
+                let isSelected = viewModel.selectedTab == tab
+                Button {
+                    viewModel.selectedTab = tab
+                } label: {
+                    Label(tab.title, systemImage: tab.systemImage)
+                        .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, BlocksmithSpacing.sm)
+                        .padding(.vertical, BlocksmithSpacing.xs)
+                        .foregroundStyle(isSelected ? Color.accentColor : .primary)
+                        .background(
+                            isSelected ? Color.accentColor.opacity(0.16) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: BlocksmithRadius.sm)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: BlocksmithRadius.sm))
+                }
+                .buttonStyle(.plain)
+            }
+
+            Spacer()
+        }
+        .padding(BlocksmithSpacing.sm)
+        .frame(width: 165)
+        .frame(maxHeight: .infinity)
+        .background(.quaternary.opacity(0.25))
+    }
+
+    @ViewBuilder
+    private func tabContent(for tab: SettingsTab) -> some View {
+        switch tab {
+        case .general:
+            generalTab
+        case .minecraft:
+            minecraftTab
+        case .java:
+            javaTab
+        case .downloads:
+            downloadsTab
+        case .storage:
+            storageTab
         }
     }
 
@@ -224,5 +253,6 @@ struct SettingsView: View {
         }
         .padding(.horizontal, BlocksmithSpacing.lg)
         .padding(.vertical, BlocksmithSpacing.sm)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

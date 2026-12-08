@@ -3,11 +3,43 @@ import Observation
 import BlocksmithDomain
 import BlocksmithApplication
 
+/// Tab identifiers for the `SettingsView` sidebar.
+enum SettingsTab: String, CaseIterable, Sendable, Identifiable {
+    case general
+    case minecraft
+    case java
+    case downloads
+    case storage
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .minecraft: "Minecraft"
+        case .java: "Java"
+        case .downloads: "Downloads"
+        case .storage: "Storage"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .general: "gearshape"
+        case .minecraft: "cube"
+        case .java: "cup.and.saucer"
+        case .downloads: "arrow.down.circle"
+        case .storage: "internaldrive"
+        }
+    }
+}
+
 /// Presentation state and persistence intents for macOS Settings.
 @MainActor
 @Observable
 final class SettingsViewModel {
     private var originalSettings: LauncherSettings = .default
+    var selectedTab: SettingsTab = .general
     var settings: LauncherSettings = .default
     var defaultJavaPathText = ""
     var customStorageRootPathText = ""
