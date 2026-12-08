@@ -44,11 +44,21 @@ final class ModpackLibraryViewModelTests: XCTestCase {
         // Search & install from ModpackBrowserSheet
         viewModel.modpackSearchQuery = "fabulously"
         await viewModel.searchModpacks()
-        XCTAssertEqual(viewModel.modpackSearchResults.map(\.projectID), ["fo-pack"])
+        let modpack = try XCTUnwrap(viewModel.modpackSearchResults.first)
+        XCTAssertEqual(modpack.projectID, "fo-pack")
+        XCTAssertEqual(viewModel.installedInstanceCount(for: modpack), 0)
 
-        let installed = await viewModel.installModpack(viewModel.modpackSearchResults[0])
-        XCTAssertTrue(installed)
+        let installedFirst = await viewModel.installModpack(modpack)
+        XCTAssertTrue(installedFirst)
         XCTAssertTrue(viewModel.instances.contains(where: { $0.name == "Fabulously Optimized" }))
+        XCTAssertEqual(viewModel.installedInstanceCount(for: modpack), 1)
+        XCTAssertTrue(viewModel.installingModpackIDs.isEmpty)
+        XCTAssertNil(viewModel.modpackInstallProgress[modpack.id])
+
+        // Installing the same modpack again creates a separate instance and increments the count
+        let installedSecond = await viewModel.installModpack(modpack)
+        XCTAssertTrue(installedSecond)
+        XCTAssertEqual(viewModel.installedInstanceCount(for: modpack), 2)
 
         // Check update & apply update
         await viewModel.checkModpackUpdate(for: packInstance)
@@ -113,8 +123,27 @@ private actor MockModpackCoordinator: ModpackCoordinating {
     }
 
     func installModpack(_ modpack: Modpack, version: ModpackVersion?, nameOverride: String?) async throws -> MinecraftInstance {
+        try await installModpack(modpack, version: version, nameOverride: nameOverride, progress: nil)
+    }
+
+    func installModpack(
+        _ modpack: Modpack,
+        version: ModpackVersion?,
+        nameOverride: String?,
+        progress: (@Sendable (ModpackInstallProgress) -> Void)?
+    ) async throws -> MinecraftInstance {
+        progress?(ModpackInstallProgress(stage: .downloadingArchive, fractionCompleted: 0.2))
+        progress?(ModpackInstallProgress(stage: .downloadingFiles, fractionCompleted: 0.7, completedFiles: 3, totalFiles: 4))
+        let existing = try await instanceCoordinator.listInstances()
+        let baseName = nameOverride ?? modpack.title
+        var candidate = baseName
+        var suffix = 2
+        while existing.contains(where: { $0.name == candidate }) {
+            candidate = "\(baseName) (\(suffix))"
+            suffix += 1
+        }
         let created = MinecraftInstance(
-            name: nameOverride ?? modpack.title,
+            name: candidate,
             gameVersion: "1.21.4",
             loader: LoaderConfiguration(type: .fabric, version: "0.16.10"),
             modpack: ModpackMetadata(
@@ -128,6 +157,7 @@ private actor MockModpackCoordinator: ModpackCoordinating {
             )
         )
         await instanceCoordinator.append(created)
+        progress?(ModpackInstallProgress(stage: .finalizing, fractionCompleted: 1.0))
         return created
     }
 

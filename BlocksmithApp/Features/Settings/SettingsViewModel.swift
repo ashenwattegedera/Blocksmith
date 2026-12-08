@@ -22,14 +22,26 @@ final class SettingsViewModel {
 
     private let settingsCoordinator: SettingsCoordinating
     private let launchCoordinator: LaunchCoordinating?
+    private let fileOpener: (any FileSystemOpening)?
 
     init(
         settingsCoordinator: SettingsCoordinating,
-        launchCoordinator: LaunchCoordinating? = nil
+        launchCoordinator: LaunchCoordinating? = nil,
+        fileOpener: (any FileSystemOpening)? = nil
     ) {
         self.settingsCoordinator = settingsCoordinator
         self.launchCoordinator = launchCoordinator
+        self.fileOpener = fileOpener
         self.storageRootURL = settingsCoordinator.storageRootURL
+    }
+
+    func openStorageRoot() {
+        do {
+            try fileOpener?.openDirectory(at: storageRootURL)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     var storageRootPath: String {

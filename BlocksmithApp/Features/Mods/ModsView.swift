@@ -175,6 +175,22 @@ struct ModsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .fixedSize()
+
+                        if !viewModel.installedItems.isEmpty {
+                            Button {
+                                Task { await viewModel.checkForUpdates() }
+                            } label: {
+                                if viewModel.isCheckingUpdates {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                } else {
+                                    Label("Check Updates", systemImage: "arrow.triangle.2.circlepath")
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(viewModel.isCheckingUpdates)
+                            .fixedSize()
+                        }
                     }
                 }
             }
@@ -414,11 +430,16 @@ struct ModsView: View {
             ProgressView("Loading \(viewModel.selectedKind.displayName.lowercased())...")
                 .frame(maxWidth: .infinity, minHeight: 200)
         } else if viewModel.installedItems.isEmpty {
-            ContentUnavailableView(
-                "No \(viewModel.selectedKind.displayName) Installed",
-                systemImage: iconName(for: viewModel.selectedKind),
-                description: Text("Switch to Browse to search and install verified \(viewModel.selectedKind.displayName.lowercased()).")
-            )
+            ContentUnavailableView {
+                Label("No \(viewModel.selectedKind.displayName) Installed", systemImage: iconName(for: viewModel.selectedKind))
+            } description: {
+                Text("Switch to Browse to search and install verified \(viewModel.selectedKind.displayName.lowercased()).")
+            } actions: {
+                Button("Browse \(viewModel.selectedKind.displayName)") {
+                    viewModel.activeTab = .browse
+                }
+                .buttonStyle(.borderedProminent)
+            }
             .frame(maxWidth: .infinity, minHeight: 240)
         } else if viewModel.filteredInstalledItems.isEmpty {
             ContentUnavailableView(

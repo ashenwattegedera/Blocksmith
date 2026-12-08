@@ -70,6 +70,22 @@ struct DownloadsView: View {
                 Text("\(Int(viewModel.overallProgress * 100))%")
                     .font(.headline.monospacedDigit())
                     .foregroundStyle(.secondary)
+
+                if viewModel.isInstalling || viewModel.activeCount > 0 {
+                    Button("Cancel All", role: .destructive) {
+                        viewModel.cancelAll()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+
+                if viewModel.items.contains(where: { $0.status.isFinished }) {
+                    Button("Clear Finished") {
+                        viewModel.clearCompleted()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
             }
 
             if viewModel.isInstalling && viewModel.items.isEmpty {

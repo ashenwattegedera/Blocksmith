@@ -137,10 +137,28 @@ struct AccountsView: View {
 
     private var accountsListSection: some View {
         VStack(alignment: .leading, spacing: BlocksmithSpacing.sm) {
-            SectionHeader(
-                title: "Minecraft Accounts",
-                subtitle: "Credentials are stored exclusively in macOS Keychain; accounts.json holds profile metadata only."
-            )
+            HStack(alignment: .center, spacing: BlocksmithSpacing.md) {
+                SectionHeader(
+                    title: "Minecraft Accounts",
+                    subtitle: "Credentials are stored exclusively in macOS Keychain; accounts.json holds profile metadata only."
+                )
+
+                Spacer()
+
+                Button {
+                    triggerSignIn()
+                } label: {
+                    if viewModel.isSigningIn {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Label("Add Account", systemImage: "person.badge.plus")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(viewModel.isSigningIn || !viewModel.isOAuthConfigured)
+                .fixedSize()
+            }
 
             ForEach(viewModel.accounts) { account in
                 accountRow(account)

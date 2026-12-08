@@ -165,6 +165,10 @@ Adds Microsoft/Xbox/Minecraft authentication, Fabric/Forge/NeoForge/Quilt mod lo
   - Final user troubleshooting guide and release notes.
 - **Verification:** Gatekeeper (`spctl -a -vv`) passes on a clean macOS machine.
 
+### Post-M11 Future Enhancements
+
+- **Portable & External-Drive Mode:** See [PORTABLE_MODE.md](./PORTABLE_MODE.md) for the feasibility assessment and 3-phase implementation plan covering startup `StoragePaths` resolution (`--data-dir`, sibling portable folder, and `customStorageRootPath`), App Translocation handling, host Keychain / Java fallback behavior, and external-drive (`APFS` / `ExFAT`) hardening.
+
 ---
 
 ## 3. Sprint 1 (M1 — Foundation) Task Breakdown

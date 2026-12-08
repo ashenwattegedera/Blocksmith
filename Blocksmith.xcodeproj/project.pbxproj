@@ -51,6 +51,7 @@
 		B3000020000000000000001A /* ModsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000001A /* ModsView.swift */; };
 		B3000020000000000000001B /* ContentManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000001B /* ContentManagementView.swift */; };
 		B3000020000000000000001C /* ModpackBrowserSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000001C /* ModpackBrowserSheet.swift */; };
+		B3000020000000000000001D /* CircularProgressRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3000010000000000000001D /* CircularProgressRing.swift */; };
 		B20000070000000000000001 /* BlocksmithDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000001 /* BlocksmithDomain */; };
 		B20000070000000000000002 /* BlocksmithApplication in Frameworks */ = {isa = PBXBuildFile; productRef = B20000060000000000000002 /* BlocksmithApplication */; };
 		B20000200000000000000001 /* LibraryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000100000000000000001 /* LibraryViewModelTests.swift */; };
@@ -117,6 +118,7 @@
 		B3000010000000000000001A /* ModsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModsView.swift; sourceTree = "<group>"; };
 		B3000010000000000000001B /* ContentManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentManagementView.swift; sourceTree = "<group>"; };
 		B3000010000000000000001C /* ModpackBrowserSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModpackBrowserSheet.swift; sourceTree = "<group>"; };
+		B3000010000000000000001D /* CircularProgressRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CircularProgressRing.swift; sourceTree = "<group>"; };
 		B20000080000000000000001 /* BlocksmithAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BlocksmithAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000100000000000000001 /* LibraryViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViewModelTests.swift; sourceTree = "<group>"; };
 		B20000100000000000000002 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
@@ -239,6 +241,7 @@
 				B30000100000000000000002 /* StatusBadge.swift */,
 				B30000100000000000000003 /* SurfaceCard.swift */,
 				B30000100000000000000004 /* SectionHeader.swift */,
+				B3000010000000000000001D /* CircularProgressRing.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -465,6 +468,7 @@
 				B3000020000000000000001A /* ModsView.swift in Sources */,
 				B3000020000000000000001B /* ContentManagementView.swift in Sources */,
 				B3000020000000000000001C /* ModpackBrowserSheet.swift in Sources */,
+				B3000020000000000000001D /* CircularProgressRing.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

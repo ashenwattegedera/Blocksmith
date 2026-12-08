@@ -56,16 +56,22 @@ final class LibraryViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorMessage)
     }
 
-    func testCreateSampleInstanceDeduplicatesNames() async {
-        let coordinator = MockInstanceCoordinator()
-        let viewModel = LibraryViewModel(instanceCoordinator: coordinator)
+    func testOpenGameFolderInvokesFileOpenerAndSurfacesError() async {
+        let fabric = MinecraftInstance(name: "Fabric Builders", gameVersion: "1.21.4")
+        let coordinator = MockInstanceCoordinator(initial: [fabric])
+        let opener = MockFileSystemOpener()
+        let viewModel = LibraryViewModel(instanceCoordinator: coordinator, fileOpener: opener)
 
-        await viewModel.createSampleInstance()
-        await viewModel.createSampleInstance()
+        await viewModel.loadInstances()
+        viewModel.openGameFolder(for: fabric)
+        XCTAssertEqual(opener.openedDirectories, [viewModel.gameDirectoryURL(for: fabric)])
+        XCTAssertNil(viewModel.errorMessage)
 
+        opener.forcedError = StorageError.ioFailure(path: "/tmp/missing", reason: "Finder unavailable")
+        viewModel.openGameFolder(for: fabric)
         XCTAssertEqual(
-            Set(viewModel.instances.map(\.name)),
-            Set(["Vanilla 1.21.4", "Vanilla 1.21.4 (2)"])
+            viewModel.errorMessage,
+            StorageError.ioFailure(path: "/tmp/missing", reason: "Finder unavailable").localizedDescription
         )
     }
 
@@ -271,5 +277,23 @@ actor MockInstanceCoordinator: InstanceCoordinating {
 
     nonisolated func gameDirectoryURL(for instance: MinecraftInstance) -> URL {
         URL(fileURLWithPath: "/tmp/blocksmith-app-tests/\(instance.id.uuidString)/minecraft", isDirectory: true)
+    }
+}
+
+private final class MockFileSystemOpener: FileSystemOpening, @unchecked Sendable {
+    var openedDirectories: [URL] = []
+    var forcedError: Error?
+
+    func openDirectory(at url: URL) throws {
+        if let forcedError {
+            throw forcedError
+        }
+        openedDirectories.append(url)
+    }
+
+    func openFile(at url: URL) throws {
+        if let forcedError {
+            throw forcedError
+        }
     }
 }
