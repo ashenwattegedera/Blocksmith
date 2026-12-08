@@ -31,6 +31,13 @@ final class AccountsViewModel {
         return accounts.first { $0.id == activeAccountID }
     }
 
+    var otherAccounts: [MinecraftAccount] {
+        guard let activeID = activeAccount?.id else {
+            return accounts
+        }
+        return accounts.filter { $0.id != activeID }
+    }
+
     func loadAccounts() async {
         isLoading = true
         defer { isLoading = false }

@@ -4,11 +4,13 @@ import BlocksmithApplication
 /// Primary `NavigationSplitView` shell for Blocksmith.
 struct RootView: View {
     @Bindable var appState: AppState
+    @Environment(\.controlActiveState) private var controlActiveState
     @State private var libraryViewModel: LibraryViewModel
     @State private var downloadsViewModel: DownloadsViewModel
     @State private var consoleViewModel: ConsoleViewModel
     @State private var accountsViewModel: AccountsViewModel
     @State private var modsViewModel: ModsViewModel
+    @State private var isHoveringAccountFooter = false
     private let installationCoordinator: InstallationCoordinating
     private let settingsCoordinator: SettingsCoordinating
 
@@ -41,12 +43,89 @@ struct RootView: View {
                 }
             }
             .listStyle(.sidebar)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                sidebarAccountFooter
+            }
             .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 280)
         } detail: {
             detailContent(for: appState.selectedSection ?? .libraryAll)
         }
         .task {
-            await installationCoordinator.performStartupMaintenance()
+            async let maintenance = installationCoordinator.performStartupMaintenance()
+            async let loadAccounts: Void = accountsViewModel.loadAccounts()
+            _ = await (maintenance, loadAccounts)
+        }
+    }
+
+    private var sidebarAccountFooter: some View {
+        let isSelected = appState.selectedSection == .accounts
+        let isKeySelected = isSelected && controlActiveState == .key
+
+        return VStack(spacing: 0) {
+            Divider()
+                .opacity(0.45)
+
+            Button {
+                appState.selectedSection = .accounts
+            } label: {
+                HStack(spacing: BlocksmithSpacing.xs) {
+                    AccountAvatarView(
+                        account: accountsViewModel.activeAccount,
+                        size: 28,
+                        isHighlighted: isKeySelected
+                    )
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        if let account = accountsViewModel.activeAccount {
+                            Text(account.username)
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+
+                            if account.isTokenExpired() {
+                                Text("Session Expired")
+                                    .font(.caption2)
+                                    .foregroundStyle(isKeySelected ? Color.white.opacity(0.85) : Color.orange)
+                            } else if accountsViewModel.accounts.count > 1 {
+                                Text("\(accountsViewModel.accounts.count) accounts")
+                                    .font(.caption2)
+                                    .foregroundStyle(isKeySelected ? Color.white.opacity(0.75) : Color.secondary)
+                            }
+                        } else {
+                            Text("Sign In")
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                        }
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(isKeySelected ? Color.white : Color.primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: BlocksmithRadius.sm, style: .continuous)
+                        .fill(accountFooterFill(isSelected: isSelected, isKeySelected: isKeySelected))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: BlocksmithRadius.sm, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .onHover { isHoveringAccountFooter = $0 }
+            .help("Manage Minecraft accounts (⇧⌘A)")
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func accountFooterFill(isSelected: Bool, isKeySelected: Bool) -> Color {
+        if isKeySelected {
+            Color.accentColor
+        } else if isSelected {
+            Color.primary.opacity(0.12)
+        } else if isHoveringAccountFooter {
+            Color.primary.opacity(0.06)
+        } else {
+            Color.clear
         }
     }
 
