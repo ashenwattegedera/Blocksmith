@@ -72,6 +72,74 @@ final class AccountsViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isSigningIn)
         XCTAssertNil(viewModel.errorMessage)
     }
+
+    func testHostBundleEmbedsMicrosoftOAuthConfiguration() {
+        let config = OAuthConfiguration.fromEnvironment(
+            [:],
+            bundleInfo: Bundle.main.infoDictionary
+        )
+        XCTAssertTrue(config.isConfigured)
+        XCTAssertEqual(config.clientID, "98b3610c-37f7-4760-810d-4438e299e53f")
+        XCTAssertEqual(config.redirectURI.absoluteString, "blocksmith://auth/callback")
+        XCTAssertEqual(config.callbackURLScheme, "blocksmith")
+    }
+
+    func testOtherAccountsExcludesActiveAndUpdatesWhenSwitching() async {
+        let first = MinecraftAccount(
+            id: UUID(),
+            minecraftUUID: "069a79f444e94726a5befca90e38aaf5",
+            username: "FirstPlayer",
+            tokenExpiresAt: Date().addingTimeInterval(3600)
+        )
+        let second = MinecraftAccount(
+            id: UUID(),
+            minecraftUUID: "853c80ef3c3749fdaa49938b674adae6",
+            username: "SecondPlayer",
+            tokenExpiresAt: Date().addingTimeInterval(3600)
+        )
+
+        let singleCoordinator = MockAccountsCoordinator(
+            accounts: [first],
+            activeAccountID: first.id,
+            nextSignedInAccount: second
+        )
+        let singleViewModel = AccountsViewModel(accountCoordinator: singleCoordinator)
+        await singleViewModel.loadAccounts()
+        XCTAssertTrue(singleViewModel.otherAccounts.isEmpty)
+
+        let multiCoordinator = MockAccountsCoordinator(
+            accounts: [first, second],
+            activeAccountID: first.id,
+            nextSignedInAccount: second
+        )
+        let multiViewModel = AccountsViewModel(accountCoordinator: multiCoordinator)
+        await multiViewModel.loadAccounts()
+        XCTAssertEqual(multiViewModel.otherAccounts.map(\.id), [second.id])
+
+        _ = await multiViewModel.setActiveAccount(second)
+        XCTAssertEqual(multiViewModel.otherAccounts.map(\.id), [first.id])
+    }
+
+    func testAvatarInitialsFormatting() {
+        XCTAssertEqual(AccountAvatarView.initials(for: "Ashen_Wattegedera"), "AW")
+        XCTAssertEqual(AccountAvatarView.initials(for: "BlockSmith"), "BS")
+        XCTAssertEqual(AccountAvatarView.initials(for: "notch"), "NO")
+        XCTAssertEqual(AccountAvatarView.initials(for: ""), "?")
+    }
+
+    func testSkinURLNormalizationUpgradesMojangHTTPToHTTPS() {
+        let httpURL = URL(string: "http://textures.minecraft.net/texture/abc")!
+        XCTAssertEqual(
+            MinecraftSkinFaceLoader.normalizedSkinURL(from: httpURL).absoluteString,
+            "https://textures.minecraft.net/texture/abc"
+        )
+
+        let httpsURL = URL(string: "https://textures.minecraft.net/texture/abc")!
+        XCTAssertEqual(
+            MinecraftSkinFaceLoader.normalizedSkinURL(from: httpsURL).absoluteString,
+            "https://textures.minecraft.net/texture/abc"
+        )
+    }
 }
 
 private actor MockAccountsCoordinator: AccountCoordinating {

@@ -49,4 +49,22 @@ final class ArchivePathValidatorTests: XCTestCase {
             }
         }
     }
+
+    func testIsSafeRelativePathRejectsEscapesAndEmptyPaths() {
+        XCTAssertTrue(ArchivePathValidator.isSafeRelativePath("org/ow2/asm/asm/9.6/asm-9.6.jar"))
+        XCTAssertTrue(ArchivePathValidator.isSafeRelativePath("data/client.lzma"))
+
+        for unsafePath in ["", "../lib.jar", "org/../../lib.jar", "/abs/lib.jar", "C:lib.jar", "org\\lib.jar", "org/\0.jar"] {
+            XCTAssertFalse(ArchivePathValidator.isSafeRelativePath(unsafePath), unsafePath)
+        }
+    }
+
+    func testIsSafePathComponentAllowsVersionIDsAndRejectsSeparators() {
+        for safeName in ["1.21.4", "fabric-loader-0.16.9-1.21.4", "1.21.4-forge-54.0.20", "1.20 Pre-release 1"] {
+            XCTAssertTrue(ArchivePathValidator.isSafePathComponent(safeName), safeName)
+        }
+        for unsafeName in ["", ".", "..", "../1.21.4", "a/b", "a\\b", "a\0b"] {
+            XCTAssertFalse(ArchivePathValidator.isSafePathComponent(unsafeName), unsafeName)
+        }
+    }
 }

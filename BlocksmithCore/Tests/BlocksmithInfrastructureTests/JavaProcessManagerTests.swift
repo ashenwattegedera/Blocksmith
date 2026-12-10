@@ -157,6 +157,115 @@ final class JavaProcessManagerTests: XCTestCase {
         XCTAssertFalse(isRunningAfter)
     }
 
+    func testKeepsWritingLogsAndUnregistersAfterEventConsumerDetaches() async throws {
+        let workDir = tempRootURL.appendingPathComponent("detached_game", isDirectory: true)
+        let logsDir = tempRootURL.appendingPathComponent("detached_logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+
+        let scriptURL = try makeExecutableScript(
+            name: "detached_test.py",
+            body: """
+            #!/usr/bin/env python3
+            import time
+            print("before detach", flush=True)
+            time.sleep(0.5)
+            print("after detach", flush=True)
+            """
+        )
+
+        let instanceID = UUID()
+        let command = makeLaunchCommand(
+            instanceID: instanceID,
+            executableURL: scriptURL,
+            arguments: [],
+            workingDirectoryURL: workDir
+        )
+
+        let manager = JavaProcessManager(logger: SilentLogger())
+        let stream = try await manager.start(command: command, logDirectoryURL: logsDir, retainedLogFiles: 5)
+
+        // Consume until the first line, then cancel the consumer the way the console did when it
+        // switched to another instance.
+        let sawFirstLine = expectation(description: "first line delivered")
+        let consumer = Task {
+            for await event in stream {
+                if case .output(_, .stdout, "before detach", _) = event {
+                    sawFirstLine.fulfill()
+                }
+            }
+        }
+        await fulfillment(of: [sawFirstLine], timeout: 5)
+        consumer.cancel()
+
+        var stillRunning = true
+        for _ in 0..<400 where stillRunning {
+            try await Task.sleep(nanoseconds: 10_000_000)
+            stillRunning = await manager.isRunning(instanceID: instanceID)
+        }
+        XCTAssertFalse(stillRunning, "The instance must be unregistered once it exits, even with no consumer.")
+
+        let logFile = try XCTUnwrap(
+            FileManager.default.contentsOfDirectory(at: logsDir, includingPropertiesForKeys: nil)
+                .first { $0.pathExtension == "log" }
+        )
+        let contents = try String(contentsOf: logFile, encoding: .utf8)
+        XCTAssertTrue(contents.contains("after detach"), "Output after the consumer detached must still be logged.")
+        XCTAssertTrue(contents.contains("Process exited with status code 0"))
+    }
+
+    func testUnconsumedEventStreamIsBoundedWhileLogFileKeepsEveryLine() async throws {
+        let workDir = tempRootURL.appendingPathComponent("chatty_game", isDirectory: true)
+        let logsDir = tempRootURL.appendingPathComponent("chatty_logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+
+        let scriptURL = try makeExecutableScript(
+            name: "chatty_test.py",
+            body: """
+            #!/usr/bin/env python3
+            for index in range(50):
+                print(f"line {index}", flush=True)
+            """
+        )
+
+        let instanceID = UUID()
+        let command = makeLaunchCommand(
+            instanceID: instanceID,
+            executableURL: scriptURL,
+            arguments: [],
+            workingDirectoryURL: workDir
+        )
+
+        let manager = JavaProcessManager(logger: SilentLogger(), eventBufferLimit: 5)
+        let stream = try await manager.start(command: command, logDirectoryURL: logsDir, retainedLogFiles: 5)
+
+        // Let the process finish before anything reads the stream.
+        var stillRunning = true
+        for _ in 0..<400 where stillRunning {
+            try await Task.sleep(nanoseconds: 10_000_000)
+            stillRunning = await manager.isRunning(instanceID: instanceID)
+        }
+        XCTAssertFalse(stillRunning)
+
+        var events: [ProcessEvent] = []
+        for await event in stream {
+            events.append(event)
+        }
+
+        XCTAssertLessThanOrEqual(events.count, 5)
+        guard case .exited(_, let exitCode, _, _)? = events.last else {
+            return XCTFail("The newest event, the exit, must be retained")
+        }
+        XCTAssertEqual(exitCode, 0)
+
+        let logFile = try XCTUnwrap(
+            FileManager.default.contentsOfDirectory(at: logsDir, includingPropertiesForKeys: nil)
+                .first { $0.pathExtension == "log" }
+        )
+        let contents = try String(contentsOf: logFile, encoding: .utf8)
+        XCTAssertTrue(contents.contains("line 0"))
+        XCTAssertTrue(contents.contains("line 49"))
+    }
+
     func testDetectsNewlyWrittenCrashReportOnNonZeroExit() async throws {
         let workDir = tempRootURL.appendingPathComponent("crash_game", isDirectory: true)
         let crashDir = workDir.appendingPathComponent("crash-reports", isDirectory: true)

@@ -89,6 +89,100 @@ final class ModLoaderDomainTests: XCTestCase {
             "--side", "client",
             "--direct", "/tmp/store/libraries/com/example/tool/2.0/tool-2.0.jar",
         ])
+        XCTAssertEqual(invocation.outputs, [:])
+    }
+
+    func testForgeProcessorResolverRejectsInstallerPathsThatEscapeExtractionDirectory() {
+        let profile = ForgeInstallProfile(
+            version: "1.21.4-forge-54.0.20",
+            minecraft: "1.21.4",
+            processors: [
+                LoaderProcessor(
+                    jar: "net.minecraftforge:installertools:1.4.2",
+                    args: ["--apply", "/../../../Library/LaunchAgents/evil.plist"]
+                ),
+            ]
+        )
+
+        XCTAssertThrowsError(
+            try ForgeProcessorResolver.resolveClientProcessors(
+                from: profile,
+                clientJARURL: URL(fileURLWithPath: "/tmp/store/versions/1.21.4/1.21.4.jar"),
+                librariesRootURL: URL(fileURLWithPath: "/tmp/store/libraries", isDirectory: true),
+                extractedInstallerDirectoryURL: URL(fileURLWithPath: "/tmp/staging/installer", isDirectory: true)
+            )
+        ) { error in
+            XCTAssertEqual(error as? MinecraftError, .unsafeArtifactPath("/../../../Library/LaunchAgents/evil.plist"))
+        }
+    }
+
+    func testForgeProcessorResolverRejectsOutputsOutsideInstallDirectoriesOrWithInvalidHashes() {
+        let validHash = "'0123456789abcdef0123456789abcdef01234567'"
+        let cases: [(outputs: [String: String], expected: MinecraftError)] = [
+            (["'/etc/passwd'": validHash], .unsafeArtifactPath("/etc/passwd")),
+            (["'/tmp/store/libraries-evil/x.jar'": validHash], .unsafeArtifactPath("/tmp/store/libraries-evil/x.jar")),
+            (["'relative/output.jar'": validHash], .unsafeArtifactPath("relative/output.jar")),
+            (
+                ["[com.example:extra:1.0]": "'not-a-sha1'"],
+                .invalidMetadata(
+                    versionID: "1.21.4-forge-54.0.20",
+                    reason: "Processor output [com.example:extra:1.0] declares an invalid SHA-1 \"not-a-sha1\"."
+                )
+            ),
+        ]
+
+        for testCase in cases {
+            let profile = ForgeInstallProfile(
+                version: "1.21.4-forge-54.0.20",
+                minecraft: "1.21.4",
+                processors: [
+                    LoaderProcessor(jar: "net.minecraftforge:installertools:1.4.2", outputs: testCase.outputs),
+                ]
+            )
+            XCTAssertThrowsError(
+                try ForgeProcessorResolver.resolveClientProcessors(
+                    from: profile,
+                    clientJARURL: URL(fileURLWithPath: "/tmp/store/versions/1.21.4/1.21.4.jar"),
+                    librariesRootURL: URL(fileURLWithPath: "/tmp/store/libraries", isDirectory: true),
+                    extractedInstallerDirectoryURL: URL(fileURLWithPath: "/tmp/staging/installer", isDirectory: true)
+                )
+            ) { error in
+                XCTAssertEqual(error as? MinecraftError, testCase.expected)
+            }
+        }
+    }
+
+    func testForgeProcessorResolverResolvesOutputPathsAndExpectedHashes() throws {
+        let profile = ForgeInstallProfile(
+            version: "1.21.4-forge-54.0.20",
+            minecraft: "1.21.4",
+            data: [
+                "MC_SRG": SidedDataEntry(client: "[net.minecraft:client:1.21.4:srg]"),
+                "MC_SRG_SHA": SidedDataEntry(client: "'ABCDEF0123456789ABCDEF0123456789ABCDEF01'"),
+            ],
+            processors: [
+                LoaderProcessor(
+                    jar: "net.minecraftforge:installertools:1.4.2",
+                    args: ["--output", "{MC_SRG}"],
+                    outputs: [
+                        "{MC_SRG}": "{MC_SRG_SHA}",
+                        "[com.example:extra:1.0]": "'0123456789abcdef0123456789abcdef01234567'",
+                    ]
+                ),
+            ]
+        )
+
+        let invocations = try ForgeProcessorResolver.resolveClientProcessors(
+            from: profile,
+            clientJARURL: URL(fileURLWithPath: "/tmp/store/versions/1.21.4/1.21.4.jar"),
+            librariesRootURL: URL(fileURLWithPath: "/tmp/store/libraries", isDirectory: true),
+            extractedInstallerDirectoryURL: URL(fileURLWithPath: "/tmp/staging/installer", isDirectory: true)
+        )
+
+        XCTAssertEqual(invocations.first?.outputs, [
+            "/tmp/store/libraries/net/minecraft/client/1.21.4/client-1.21.4-srg.jar": "abcdef0123456789abcdef0123456789abcdef01",
+            "/tmp/store/libraries/com/example/extra/1.0/extra-1.0.jar": "0123456789abcdef0123456789abcdef01234567",
+        ])
     }
 
     func testMergeInheritanceProfilesForFabricQuiltForgeAndNeoForge() throws {

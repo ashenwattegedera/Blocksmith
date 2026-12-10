@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Per-instance game working directory settings and Finder reveal action.
 struct DirectorySettingsView: View {
-    @Environment(\.openURL) private var openURL
     @Bindable var viewModel: InstanceEditorViewModel
 
     var body: some View {
@@ -20,7 +19,7 @@ struct DirectorySettingsView: View {
                 }
 
                 Button {
-                    openURL(viewModel.resolvedGameDirectoryURL)
+                    viewModel.openGameDirectory()
                 } label: {
                     Label("Open in Finder", systemImage: "folder")
                 }

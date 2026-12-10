@@ -1,0 +1,181 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Semantic version (without leading v)'
+        required: true
+        default: '1.0.0'
+      universal:
+        description: 'Build universal (arm64 + x86_64) artifacts'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Sign & Package macOS Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Verify architecture module boundaries
+        run: |
+          if grep -rnE "import (SwiftUI|AppKit)" BlocksmithCore/Sources; then
+            echo "Error: BlocksmithCore must not import SwiftUI or AppKit."
+            exit 1
+          fi
+          INFRA_IMPORTS=$(grep -rn "import BlocksmithInfrastructure" BlocksmithApp || true)
+          NON_DI_IMPORTS=$(echo "$INFRA_IMPORTS" | grep -v "BlocksmithApp/AppDependencies.swift" || true)
+          if [ -n "$NON_DI_IMPORTS" ]; then
+            echo "Error: Only AppDependencies.swift may import BlocksmithInfrastructure:"
+            echo "$NON_DI_IMPORTS"
+            exit 1
+          fi
+          if grep -rn "FileManager" BlocksmithApp; then
+            echo "Error: Presentation layer must not access FileManager directly."
+            exit 1
+          fi
+
+      - name: Lint Info.plist, entitlements, and release script
+        run: |
+          plutil -lint BlocksmithApp/Info.plist BlocksmithApp/Blocksmith.entitlements
+          bash -n scripts/package_release.sh
+
+      - name: Test BlocksmithCore
+        run: swift test --package-path BlocksmithCore
+
+      - name: Test Blocksmith macOS app
+        run: |
+          xcodebuild clean test \
+            -project Blocksmith.xcodeproj \
+            -scheme Blocksmith \
+            -destination 'platform=macOS,arch=arm64'
+
+      - name: Resolve release version
+        id: version
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            RAW="${{ github.ref_name }}"
+            VERSION="${RAW#v}"
+          else
+            VERSION="${{ inputs.version }}"
+          fi
+          IS_PRERELEASE="false"
+          if [[ "$VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+
+      - name: Import Developer ID certificate (optional)
+        if: env.MACOS_CERT_P12_BASE64 != '' && env.MACOS_CERT_PASSWORD != ''
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/blocksmith-release.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 16)"
+          CERT_PATH="$RUNNER_TEMP/developer-id.p12"
+
+          echo "$MACOS_CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+
+          rm -f "$CERT_PATH"
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+      - name: Package macOS Release (.app, .dmg, .zip, SHA256SUMS)
+        env:
+          BLOCKSMITH_MICROSOFT_CLIENT_ID: ${{ secrets.BLOCKSMITH_MICROSOFT_CLIENT_ID }}
+          BLOCKSMITH_CURSEFORGE_API_KEY: ${{ secrets.BLOCKSMITH_CURSEFORGE_API_KEY }}
+          DEVELOPER_ID_APPLICATION: ${{ secrets.DEVELOPER_ID_APPLICATION }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          ARGS=(
+            --skip-tests
+            --version "${{ steps.version.outputs.version }}"
+            --build-number "${{ github.run_number }}"
+            --output-dir build/release
+          )
+          if [[ "${{ inputs.universal }}" == "true" ]]; then
+            ARGS+=(--universal)
+          fi
+          ./scripts/package_release.sh "${ARGS[@]}"
+
+      - name: Cleanup temporary release keychain
+        if: always() && env.KEYCHAIN_PATH != ''
+        run: |
+          security delete-keychain "$KEYCHAIN_PATH" || true
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blocksmith-${{ steps.version.outputs.version }}-macos
+          path: |
+            build/release/*.dmg
+            build/release/*.zip
+            build/release/SHA256SUMS.txt
+
+      - name: Generate release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          DEVELOPER_ID_APPLICATION: ${{ secrets.DEVELOPER_ID_APPLICATION }}
+        run: |
+          if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
+            cat <<'EOF' > build/release/RELEASE_NOTES.md
+          ### macOS Installation
+          This build is signed with an Apple Developer ID certificate and notarized for macOS. Download either the `.dmg` or `.zip` below and drag **Blocksmith.app** to `/Applications`.
+
+          - Modrinth mod & modpack browsing works out of the box with no extra configuration.
+          - Verify downloads anytime with `shasum -a 256 -c SHA256SUMS.txt`.
+          EOF
+          else
+            cat <<'EOF' > build/release/RELEASE_NOTES.md
+          ### macOS Installation (Ad-Hoc Signed Build)
+          This release is ad-hoc signed without Apple Developer ID notarization, so macOS Gatekeeper may warn on first launch. To open **Blocksmith.app**:
+
+          1. Drag `Blocksmith.app` into `/Applications` and attempt to open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**, or run:
+             ```bash
+             xattr -dr com.apple.quarantine /Applications/Blocksmith.app
+             ```
+          2. See [`Documentation/TROUBLESHOOTING.md`](Documentation/TROUBLESHOOTING.md) for more details.
+
+          **Notes:**
+          - Because this build is ad-hoc signed, macOS Login Keychain may prompt once per update to access saved account tokens (tracked in [#18](https://github.com/ashenwattegedera/Blocksmith/issues/18)).
+          - Modrinth browsing works out of the box; CurseForge browsing requires a build-time or environment `BLOCKSMITH_CURSEFORGE_API_KEY`.
+          - Verify downloads anytime with `shasum -a 256 -c SHA256SUMS.txt`.
+          EOF
+          fi
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: build/release/RELEASE_NOTES.md
+          generate_release_notes: true
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
+          files: |
+            build/release/*.dmg
+            build/release/*.zip
+            build/release/SHA256SUMS.txt

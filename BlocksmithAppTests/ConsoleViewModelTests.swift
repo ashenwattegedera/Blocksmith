@@ -68,6 +68,47 @@ final class ConsoleViewModelTests: XCTestCase {
         XCTAssertEqual(forced, true)
     }
 
+    func testAttachingSecondInstanceKeepsObservingFirstInstanceExitWithoutShowingItsOutput() async {
+        let first = MinecraftInstance(name: "First", gameVersion: "1.21.4")
+        let second = MinecraftInstance(name: "Second", gameVersion: "1.20.1")
+        let viewModel = ConsoleViewModel()
+
+        let (firstStream, firstContinuation) = AsyncStream<ProcessEvent>.makeStream()
+        let (secondStream, secondContinuation) = AsyncStream<ProcessEvent>.makeStream()
+        var exitedInstanceNames: [String] = []
+
+        viewModel.attach(to: firstStream, instance: first) {
+            exitedInstanceNames.append("First")
+        }
+        firstContinuation.yield(.output(instanceID: first.id, stream: .stdout, line: "first line", timestamp: Date()))
+        await waitUntil { viewModel.entries.count == 1 }
+
+        viewModel.attach(to: secondStream, instance: second) {
+            exitedInstanceNames.append("Second")
+        }
+        secondContinuation.yield(.output(instanceID: second.id, stream: .stdout, line: "second line", timestamp: Date()))
+        await waitUntil { viewModel.entries.count == 2 }
+
+        // The first game keeps running and exits after the console switched away from it.
+        firstContinuation.yield(.output(instanceID: first.id, stream: .stdout, line: "hidden line", timestamp: Date()))
+        firstContinuation.yield(.exited(instanceID: first.id, exitCode: 0, crashReportURL: nil, timestamp: Date()))
+        firstContinuation.finish()
+        await waitUntil { exitedInstanceNames == ["First"] }
+
+        XCTAssertEqual(exitedInstanceNames, ["First"])
+        XCTAssertEqual(viewModel.entries.map(\.message), ["first line", "second line"])
+        XCTAssertEqual(viewModel.activeInstanceID, second.id)
+        XCTAssertTrue(viewModel.isProcessRunning, "The displayed instance is still running.")
+        XCTAssertNil(viewModel.lastExitCode)
+
+        secondContinuation.yield(.exited(instanceID: second.id, exitCode: 0, crashReportURL: nil, timestamp: Date()))
+        secondContinuation.finish()
+        await waitUntil { !viewModel.isProcessRunning }
+
+        XCTAssertEqual(exitedInstanceNames, ["First", "Second"])
+        XCTAssertEqual(viewModel.lastExitCode, 0)
+    }
+
     private func waitUntil(condition: @MainActor () -> Bool) async {
         for _ in 0..<200 {
             if condition() { return }

@@ -13,14 +13,14 @@ Blocksmith is built incrementally across **11 milestones**, delivering a runnabl
 
 M1 through M6 constitute the first functional release of Blocksmith. Acceptance criteria for MVP completion:
 
-- [ ] Application launches as a native macOS 14+ (`arm64`) SwiftUI app (`Blocksmith.app`).
-- [ ] User can create, edit, clone, and delete multiple independent Minecraft instances.
-- [ ] User can browse and select a Minecraft version from Mojang's official manifest.
-- [ ] Launcher resolves version metadata and downloads all required client JARs, libraries, natives, and assets into the shared cache with SHA-1 verification.
-- [ ] Launcher detects installed system Java runtimes (`/usr/libexec/java_home -V`) and matches the required Java major version for the selected Minecraft version.
-- [ ] Launcher constructs accurate JVM and game arguments (evaluating Mojang OS/arch rules and substituting variables).
-- [ ] Launcher starts Minecraft via `Foundation.Process`, monitors lifecycle/exit status, and streams live logs to the native Console view.
-- [ ] Instances remain isolated (`saves/`, `mods/`, `config/`, `resourcepacks/`, `shaderpacks/`) while sharing `assets/`, `libraries/`, and `versions/`.
+- [x] Application launches as a native macOS 14+ (`arm64`) SwiftUI app (`Blocksmith.app`).
+- [x] User can create, edit, clone, and delete multiple independent Minecraft instances.
+- [x] User can browse and select a Minecraft version from Mojang's official manifest.
+- [x] Launcher resolves version metadata and downloads all required client JARs, libraries, natives, and assets into the shared cache with SHA-1 verification.
+- [x] Launcher detects installed system Java runtimes (`/usr/libexec/java_home -V`) and matches the required Java major version for the selected Minecraft version.
+- [x] Launcher constructs accurate JVM and game arguments (evaluating Mojang OS/arch rules and substituting variables).
+- [x] Launcher starts Minecraft via `Foundation.Process`, monitors lifecycle/exit status, and streams live logs to the native Console view.
+- [x] Instances remain isolated (`saves/`, `mods/`, `config/`, `resourcepacks/`, `shaderpacks/`) while sharing `assets/`, `libraries/`, and `versions/`.
 
 > **Testing rule for MVP (pre-M7):** For end-to-end launch verification before M7 Microsoft authentication is complete, use a legitimate authenticated session or offline/demo launch profile strictly within local integration verification — never bypass or pirate Mojang authentication.
 
@@ -155,15 +155,19 @@ Adds Microsoft/Xbox/Minecraft authentication, Fabric/Forge/NeoForge/Quilt mod lo
 - **Modules Touched:** `Modpacks`, `Instances`, `Loaders`, `Downloads`, `Features/Library`.
 - **Verification:** Fixture `.mrpack` & Prism archive import tests + Zip-slip security test.
 
-### M11 — Release Engineering
+### M11 — Release Engineering *(Completed for `v1.0.0`)*
 - **Goal:** Ship signed, notarized universal/ARM64 macOS releases with automated CI/CD packaging and user documentation.
 - **Dependencies:** M1–M10.
 - **In-Scope Deliverables:**
-  - Developer ID Application signing + Hardened Runtime (with App Sandbox disabled for system Java execution).
-  - `notarytool` notarization & stapling in release workflow.
-  - `.dmg` / `.zip` distribution packaging and GitHub Releases workflow.
-  - Final user troubleshooting guide and release notes.
-- **Verification:** Gatekeeper (`spctl -a -vv`) passes on a clean macOS machine.
+  - `BlocksmithApp/Info.plist` (embedding `BlocksmithMicrosoftClientID` & `blocksmith://auth/callback`) and `BlocksmithApp/Blocksmith.entitlements` (Hardened Runtime with App Sandbox disabled for system Java execution).
+  - Reproducible packaging, signing, and optional `notarytool` notarization & stapling script ([`scripts/package_release.sh`](../scripts/package_release.sh)) generating `.app`, `.dmg`, `.zip`, and `SHA256SUMS.txt`.
+  - GitHub Actions release workflow ([`.github/workflows/release.yml`](../.github/workflows/release.yml)).
+  - Release engineering guide ([RELEASE_ENGINEERING.md](./RELEASE_ENGINEERING.md)), troubleshooting guide ([TROUBLESHOOTING.md](./TROUBLESHOOTING.md)), and [CHANGELOG.md](../CHANGELOG.md).
+- **Verification:** `plutil -lint`, `codesign --verify --deep --strict`, `shasum -a 256 -c`, and `spctl -a -vv` (with Developer ID credentials).
+
+### Post-M11 Future Enhancements
+
+- **Portable & External-Drive Mode:** See [PORTABLE_MODE.md](./PORTABLE_MODE.md) for the feasibility assessment and 3-phase implementation plan covering startup `StoragePaths` resolution (`--data-dir`, sibling portable folder, and `customStorageRootPath`), App Translocation handling, host Keychain / Java fallback behavior, and external-drive (`APFS` / `ExFAT`) hardening.
 
 ---
 

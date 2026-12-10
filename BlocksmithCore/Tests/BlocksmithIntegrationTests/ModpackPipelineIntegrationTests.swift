@@ -91,7 +91,11 @@ final class ModpackPipelineIntegrationTests: XCTestCase {
         let settingsRepo = FileSettingsRepository(paths: paths)
         let contentRepo = FileInstanceContentRepository(paths: paths)
         let downloader = DownloadEngine(httpClient: httpClient, paths: paths, logger: PackPipelineSilentLogger())
-        let archiveProcessor = ModpackArchiveProcessor(paths: paths, logger: PackPipelineSilentLogger())
+        let archiveProcessor = ModpackArchiveProcessor(
+            paths: paths,
+            logger: PackPipelineSilentLogger(),
+            allowedDownloadHosts: ["cdn.test"]
+        )
         let modrinthProvider = ModrinthModpackProvider(
             httpClient: httpClient,
             downloader: downloader,
@@ -113,7 +117,16 @@ final class ModpackPipelineIntegrationTests: XCTestCase {
         let packs = try await coordinator.search(query: "Blocksmith Optimized", provider: .modrinth)
         XCTAssertEqual(packs.count, 1)
 
-        let installed = try await coordinator.installModpack(packs[0], version: nil, nameOverride: nil)
+        let progressRecorder = LockedProgressRecorder()
+        let installed = try await coordinator.installModpack(packs[0], version: nil, nameOverride: nil) { snapshot in
+            progressRecorder.record(snapshot)
+        }
+        let snapshots = progressRecorder.snapshots
+        XCTAssertFalse(snapshots.isEmpty)
+        XCTAssertEqual(snapshots.first?.stage, .resolvingVersion)
+        XCTAssertEqual(snapshots.last?.stage, .finalizing)
+        XCTAssertEqual(snapshots.last?.fractionCompleted, 1.0)
+        XCTAssertTrue(snapshots.contains { $0.stage == .downloadingFiles && $0.totalFiles == 3 })
         XCTAssertTrue(installed.isModpack)
         XCTAssertEqual(installed.gameVersion, "1.21.4")
         XCTAssertEqual(installed.loader, LoaderConfiguration(type: .fabric, version: "0.16.9"))
@@ -186,7 +199,11 @@ final class ModpackPipelineIntegrationTests: XCTestCase {
         )
         let coordinator = ModpackCoordinator(
             providerRegistry: ModpackProviderRegistry(providers: [LocalArchiveModpackProvider(), PrismMultiMCModpackProvider(), cfProvider]),
-            archiveHandler: ModpackArchiveProcessor(paths: paths, logger: PackPipelineSilentLogger()),
+            archiveHandler: ModpackArchiveProcessor(
+                paths: paths,
+                logger: PackPipelineSilentLogger(),
+                allowedDownloadHosts: ["cdn.test"]
+            ),
             curseForgeFileResolver: cfProvider,
             instanceRepository: instanceRepo,
             settingsRepository: settingsRepo,
@@ -437,4 +454,21 @@ private struct PackPipelineSilentLogger: AppLogging {
     func info(_ message: String, category: LogCategory) {}
     func warning(_ message: String, category: LogCategory) {}
     func error(_ message: String, category: LogCategory) {}
+}
+
+private final class LockedProgressRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [ModpackInstallProgress] = []
+
+    var snapshots: [ModpackInstallProgress] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
+    }
+
+    func record(_ snapshot: ModpackInstallProgress) {
+        lock.lock()
+        storage.append(snapshot)
+        lock.unlock()
+    }
 }

@@ -38,6 +38,11 @@ jobs:
             exit 1
           fi
 
+      - name: Lint Info.plist, entitlements, and release script
+        run: |
+          plutil -lint BlocksmithApp/Info.plist BlocksmithApp/Blocksmith.entitlements
+          bash -n scripts/package_release.sh
+
       - name: Build BlocksmithCore
         run: swift build --package-path BlocksmithCore
 

@@ -5,15 +5,24 @@ import BlocksmithDomain
 /// Starts and monitors `Foundation.Process` child instances using direct argument arrays,
 /// streaming `stdout`/`stderr`, writing rotating logs, and detecting crash reports on non-zero exit.
 public final class JavaProcessManager: JavaProcessManaging, Sendable {
+    /// Maximum number of undelivered events kept per process for a slow or absent consumer.
+    ///
+    /// When exceeded, the oldest events are dropped from the live stream only; the log file on
+    /// disk always receives every line.
+    public static let defaultEventBufferLimit = 10_000
+
     private let registry: ProcessRegistry
     private let logger: AppLogging
+    private let eventBufferLimit: Int
 
     public init(
         registry: ProcessRegistry = ProcessRegistry(),
-        logger: AppLogging
+        logger: AppLogging,
+        eventBufferLimit: Int = JavaProcessManager.defaultEventBufferLimit
     ) {
         self.registry = registry
         self.logger = logger
+        self.eventBufferLimit = max(1, eventBufferLimit)
     }
 
     public func isRunning(instanceID: UUID) async -> Bool {
@@ -136,12 +145,16 @@ public final class JavaProcessManager: JavaProcessManaging, Sendable {
             category: .launch
         )
 
-        return AsyncStream<ProcessEvent> { eventContinuation in
+        return AsyncStream<ProcessEvent>(bufferingPolicy: .bufferingNewest(eventBufferLimit)) { eventContinuation in
             eventContinuation.yield(
                 .started(instanceID: command.instanceID, processIdentifier: pid, timestamp: startDate)
             )
 
-            let driverTask = Task {
+            // The driver supervises the process for its whole lifetime: it keeps writing the log
+            // file and unregisters the instance even after the event consumer goes away (for
+            // example when the console switches to another instance). It is intentionally not
+            // cancelled on consumer termination; yields to a terminated continuation are no-ops.
+            Task {
                 // Wait for both output pipes to drain, then close the internal line stream so all lines flush first.
                 let eofTask = Task {
                     await stdoutReader.waitForEOF()
@@ -197,10 +210,6 @@ public final class JavaProcessManager: JavaProcessManaging, Sendable {
                     )
                 )
                 eventContinuation.finish()
-            }
-
-            eventContinuation.onTermination = { @Sendable _ in
-                driverTask.cancel()
             }
         }
     }

@@ -217,6 +217,9 @@ final class ModLoaderInstallersTests: XCTestCase {
                     data: Data(#"{"promos":{"1.21.4-recommended":"54.0.20"}}"#.utf8)
                 )
             },
+            .init(pathContains: "forge-1.21.4-54.0.20-installer.jar.sha1") { _ in
+                HTTPResponse(statusCode: 200, data: Data(SHA1Digest.hex(of: installerArchiveData).utf8))
+            },
             .init(pathContains: "forge-1.21.4-54.0.20-installer.jar") { _ in
                 HTTPResponse(statusCode: 200, data: installerArchiveData)
             },
@@ -316,6 +319,13 @@ final class ModLoaderInstallersTests: XCTestCase {
                     """.utf8)
                 )
             },
+            .init(pathContains: "neoforge-21.4.80-installer.jar.sha1") { _ in
+                // Maven checksum files may carry a trailing filename and newline.
+                HTTPResponse(
+                    statusCode: 200,
+                    data: Data("\(SHA1Digest.hex(of: installerArchiveData).uppercased())  neoforge-21.4.80-installer.jar\n".utf8)
+                )
+            },
             .init(pathContains: "neoforge-21.4.80-installer.jar") { _ in
                 HTTPResponse(statusCode: 200, data: installerArchiveData)
             },
@@ -342,7 +352,185 @@ final class ModLoaderInstallersTests: XCTestCase {
         XCTAssertEqual(prepared.childMetadata?.mainClass, "cpw.mods.bootstraplauncher.BootstrapLauncher")
     }
 
+    func testForgeInstallerRejectsInstallerWhoseChecksumDoesNotMatch() async throws {
+        let installerArchiveData = try makeMinimalForgeInstallerArchive(processorsJSON: "[]")
+        let installer = makeMinimalForgeInstaller(
+            installerArchiveData: installerArchiveData,
+            checksumResponse: HTTPResponse(statusCode: 200, data: Data(String(repeating: "0", count: 40).utf8))
+        )
+        let stagingDir = tempRootURL.appendingPathComponent("staging", isDirectory: true)
+
+        do {
+            _ = try await installer.prepareInstallation(
+                for: "1.21.4",
+                loaderVersion: "54.0.20",
+                stagingDirectoryURL: stagingDir,
+                forceRefresh: false
+            )
+            XCTFail("Expected an integrity failure for a tampered installer")
+        } catch LoaderError.integrityCheckFailed(let loader, let artifact, _) {
+            XCTAssertEqual(loader, .forge)
+            XCTAssertEqual(artifact, "forge-1.21.4-54.0.20-installer.jar")
+        }
+
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: stagingDir.appendingPathComponent("installer").path),
+            "A tampered installer must never be extracted."
+        )
+    }
+
+    func testForgeInstallerFailsClosedWhenPublishedChecksumIsMissing() async throws {
+        let installerArchiveData = try makeMinimalForgeInstallerArchive(processorsJSON: "[]")
+        let installer = makeMinimalForgeInstaller(
+            installerArchiveData: installerArchiveData,
+            checksumResponse: HTTPResponse(statusCode: 404, data: Data())
+        )
+
+        do {
+            _ = try await installer.prepareInstallation(
+                for: "1.21.4",
+                loaderVersion: "54.0.20",
+                stagingDirectoryURL: tempRootURL.appendingPathComponent("staging", isDirectory: true),
+                forceRefresh: false
+            )
+            XCTFail("Expected an integrity failure when no checksum is published")
+        } catch LoaderError.integrityCheckFailed(_, _, let reason) {
+            XCTAssertTrue(reason.contains("404"))
+        }
+    }
+
+    func testForgeProcessorOutputsAreVerifiedAfterExecution() async throws {
+        let librariesRoot = tempRootURL.appendingPathComponent("libraries", isDirectory: true)
+        let outputRelativePath = "net/minecraft/client/1.21.4/client-1.21.4-srg.jar"
+        let outputURL = librariesRoot.appendingPathComponent(outputRelativePath)
+        let expectedOutput = Data("patched-client".utf8)
+        let processorsJSON = """
+        [
+          {
+            "jar": "net.minecraftforge:installertools:1.4.2",
+            "classpath": [],
+            "args": ["--output", "[net.minecraft:client:1.21.4:srg]"],
+            "outputs": { "[net.minecraft:client:1.21.4:srg]": "'\(SHA1Digest.hex(of: expectedOutput))'" }
+          }
+        ]
+        """
+        let installerArchiveData = try makeMinimalForgeInstallerArchive(processorsJSON: processorsJSON)
+        let installer = makeMinimalForgeInstaller(
+            installerArchiveData: installerArchiveData,
+            checksumResponse: HTTPResponse(statusCode: 200, data: Data(SHA1Digest.hex(of: installerArchiveData).utf8))
+        )
+        try writeProcessorJAR(into: librariesRoot)
+
+        let stagingDir = tempRootURL.appendingPathComponent("staging", isDirectory: true)
+        let prepared = try await installer.prepareInstallation(
+            for: "1.21.4",
+            loaderVersion: "54.0.20",
+            stagingDirectoryURL: stagingDir,
+            forceRefresh: false
+        )
+        let clientJARURL = tempRootURL.appendingPathComponent("versions/1.21.4/1.21.4.jar")
+
+        // The stub processor produces nothing, so verification must fail.
+        do {
+            try await installer.finalizeInstallation(
+                prepared,
+                clientJARURL: clientJARURL,
+                librariesRootURL: librariesRoot,
+                stagingDirectoryURL: stagingDir
+            )
+            XCTFail("Expected missing processor output to fail verification")
+        } catch LoaderError.integrityCheckFailed(_, let artifact, _) {
+            XCTAssertEqual(artifact, "client-1.21.4-srg.jar")
+        }
+
+        // A wrong output is rejected.
+        try FileManager.default.createDirectory(at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("corrupted".utf8).write(to: outputURL)
+        do {
+            try await installer.finalizeInstallation(
+                prepared,
+                clientJARURL: clientJARURL,
+                librariesRootURL: librariesRoot,
+                stagingDirectoryURL: stagingDir
+            )
+            XCTFail("Expected a mismatched processor output to fail verification")
+        } catch LoaderError.integrityCheckFailed(_, _, let reason) {
+            XCTAssertTrue(reason.contains("expected SHA-1"))
+        }
+
+        // The expected output passes.
+        try expectedOutput.write(to: outputURL)
+        try await installer.finalizeInstallation(
+            prepared,
+            clientJARURL: clientJARURL,
+            librariesRootURL: librariesRoot,
+            stagingDirectoryURL: stagingDir
+        )
+    }
+
+    func testParseSHA1ChecksumFileAcceptsMavenFormatsAndRejectsMalformedContent() {
+        let digest = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+        XCTAssertEqual(ForgeInstallerSupport.parseSHA1ChecksumFile(Data(digest.utf8)), digest)
+        XCTAssertEqual(ForgeInstallerSupport.parseSHA1ChecksumFile(Data("\(digest.uppercased())  file.jar\n".utf8)), digest)
+        XCTAssertNil(ForgeInstallerSupport.parseSHA1ChecksumFile(Data()))
+        XCTAssertNil(ForgeInstallerSupport.parseSHA1ChecksumFile(Data("not-a-digest".utf8)))
+        XCTAssertNil(ForgeInstallerSupport.parseSHA1ChecksumFile(Data(String(repeating: "z", count: 40).utf8)))
+    }
+
     // MARK: - Helpers
+
+    private func makeMinimalForgeInstallerArchive(processorsJSON: String) throws -> Data {
+        try makeZIPArchiveData(entries: [
+            ("install_profile.json", Data("""
+            {
+              "spec": 1,
+              "profile": "forge",
+              "version": "1.21.4-forge-54.0.20",
+              "minecraft": "1.21.4",
+              "json": "/version.json",
+              "libraries": [],
+              "data": {},
+              "processors": \(processorsJSON)
+            }
+            """.utf8)),
+            ("version.json", Data("""
+            {
+              "id": "1.21.4-forge-54.0.20",
+              "inheritsFrom": "1.21.4",
+              "mainClass": "net.minecraftforge.bootstrap.ForgeBootstrap",
+              "libraries": []
+            }
+            """.utf8)),
+        ])
+    }
+
+    private func makeMinimalForgeInstaller(
+        installerArchiveData: Data,
+        checksumResponse: HTTPResponse
+    ) -> ForgeInstaller {
+        let httpClient = MockLoaderHTTPClient(routes: [
+            .init(pathContains: "forge-1.21.4-54.0.20-installer.jar.sha1") { _ in checksumResponse },
+            .init(pathContains: "forge-1.21.4-54.0.20-installer.jar") { _ in
+                HTTPResponse(statusCode: 200, data: installerArchiveData)
+            },
+        ])
+        let javaURL = URL(fileURLWithPath: "/Library/Java/temurin-21/bin/java")
+        return ForgeInstaller(
+            httpClient: httpClient,
+            javaResolver: StubLoaderJavaResolver(javaURL: javaURL),
+            subprocessRunner: RecordingForgeSubprocessRunner(interceptJavaAt: javaURL),
+            logger: LoaderTestSilentLogger()
+        )
+    }
+
+    private func writeProcessorJAR(into librariesRoot: URL) throws {
+        let processorJARData = try makeZIPArchiveData(entries: [
+            ("META-INF/MANIFEST.MF", Data("Manifest-Version: 1.0\r\nMain-Class: net.minecraftforge.installertools.ConsoleTool\r\n".utf8)),
+        ])
+        let destination = librariesRoot.appendingPathComponent("net/minecraftforge/installertools/1.4.2/installertools-1.4.2.jar")
+        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try processorJARData.write(to: destination)
+    }
 
     private func makeZIPArchiveData(entries: [(String, Data)]) throws -> Data {
         let workDir = tempRootURL.appendingPathComponent("zipwork-\(UUID().uuidString)", isDirectory: true)

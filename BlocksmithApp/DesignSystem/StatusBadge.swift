@@ -14,10 +14,12 @@ struct StatusBadge: View {
             }
             Text(text)
                 .font(.caption.weight(.medium))
+                .lineLimit(1)
         }
         .foregroundStyle(tint)
         .padding(.horizontal, BlocksmithSpacing.xs)
         .padding(.vertical, 3)
         .background(tint.opacity(0.12), in: Capsule())
+        .fixedSize(horizontal: true, vertical: false)
     }
 }

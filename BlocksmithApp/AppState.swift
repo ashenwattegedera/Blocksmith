@@ -54,7 +54,7 @@ enum SidebarSection: String, Hashable, CaseIterable, Identifiable {
     }
 
     static var workspaceSections: [SidebarSection] {
-        [.downloads, .console, .accounts, .mods]
+        [.downloads, .console, .mods]
     }
 }
 

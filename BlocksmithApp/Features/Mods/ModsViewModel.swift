@@ -26,6 +26,7 @@ final class ModsViewModel {
     var selectedKind: ContentKind = .mod
     var selectedProvider: ModProviderType = .modrinth
     var searchQuery = ""
+    var installedFilterQuery = ""
 
     private(set) var searchResults: [ModSearchResult] = []
     private(set) var installedItems: [InstalledContentItem] = []
@@ -62,6 +63,15 @@ final class ModsViewModel {
         Set(installedItems.compactMap { $0.record?.projectID })
     }
 
+    var filteredInstalledItems: [InstalledContentItem] {
+        let trimmed = installedFilterQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return installedItems }
+        return installedItems.filter { item in
+            item.displayName.localizedCaseInsensitiveContains(trimmed)
+                || item.filename.localizedCaseInsensitiveContains(trimmed)
+        }
+    }
+
     func loadInstances() async {
         isLoadingInstances = true
         defer { isLoadingInstances = false }
@@ -88,7 +98,23 @@ final class ModsViewModel {
     func selectInstance(_ id: UUID?) async {
         selectedInstanceID = id
         searchResults = []
+        installedFilterQuery = ""
         await loadInstalledContent()
+    }
+
+    func handleSearchScopeChanged() async {
+        searchResults = []
+        errorMessage = nil
+
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard activeTab == .browse,
+              selectedInstance != nil,
+              isSelectedProviderConfigured,
+              !trimmed.isEmpty else {
+            return
+        }
+
+        await search()
     }
 
     func loadInstalledContent() async {

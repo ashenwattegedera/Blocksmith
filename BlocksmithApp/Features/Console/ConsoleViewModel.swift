@@ -18,14 +18,35 @@ final class ConsoleViewModel {
     var isAutoScrollEnabled = true
 
     private let launchCoordinator: LaunchCoordinating?
-    private var streamTask: Task<Void, Never>?
+    private let fileOpener: (any FileSystemOpening)?
+    /// Identifies the stream whose events are shown; streams from earlier launches stay
+    /// observed in the background only so their exit callbacks still run.
+    private var activeAttachmentID: UUID?
+    private var streamTasks: [UUID: Task<Void, Never>] = [:]
 
     init(
         entries: [ConsoleLogEntry] = [],
-        launchCoordinator: LaunchCoordinating? = nil
+        launchCoordinator: LaunchCoordinating? = nil,
+        fileOpener: (any FileSystemOpening)? = nil
     ) {
         self.entries = entries
         self.launchCoordinator = launchCoordinator
+        self.fileOpener = fileOpener
+    }
+
+    func openCrashReport() {
+        guard let crashReportURL else { return }
+        do {
+            try fileOpener?.openFile(at: crashReportURL)
+        } catch {
+            append(
+                ConsoleLogEntry(
+                    level: .error,
+                    source: "Launcher",
+                    message: "Failed to open crash report: \(error.localizedDescription)"
+                )
+            )
+        }
     }
 
     var filteredEntries: [ConsoleLogEntry] {
@@ -59,24 +80,32 @@ final class ConsoleViewModel {
     }
 
     /// Subscribes to live `ProcessEvent` output for a launched instance.
+    ///
+    /// Attaching a new stream makes it the displayed one. A previously attached stream is not
+    /// cancelled: it keeps being drained in the background so its `onExit` callback still runs
+    /// when that game exits, but its output no longer appears in the console.
     func attach(
         to stream: AsyncStream<ProcessEvent>,
         instance: MinecraftInstance,
         onExit: (@MainActor () async -> Void)? = nil
     ) {
-        streamTask?.cancel()
+        let attachmentID = UUID()
+        activeAttachmentID = attachmentID
         activeInstanceID = instance.id
         activeInstanceName = instance.name
         isProcessRunning = true
         lastExitCode = nil
         crashReportURL = nil
 
-        streamTask = Task { [weak self] in
-            guard let self else { return }
+        streamTasks[attachmentID] = Task { [weak self] in
             for await event in stream {
+                guard let self else { return }
                 if Task.isCancelled { break }
+                let isDisplayed = activeAttachmentID == attachmentID
+
                 switch event {
                 case .started(_, let pid, let timestamp):
+                    guard isDisplayed else { continue }
                     isProcessRunning = true
                     append(
                         ConsoleLogEntry(
@@ -87,6 +116,7 @@ final class ConsoleViewModel {
                         )
                     )
                 case .output(_, let outputStream, let line, let timestamp):
+                    guard isDisplayed else { continue }
                     let source = switch outputStream {
                     case .stdout: instance.name
                     case .stderr: "\(instance.name) (stderr)"
@@ -101,23 +131,29 @@ final class ConsoleViewModel {
                         )
                     )
                 case .exited(_, let exitCode, let crashReportURL, let timestamp):
-                    self.isProcessRunning = false
-                    self.lastExitCode = exitCode
-                    self.crashReportURL = crashReportURL
-                    let suffix = crashReportURL.map { " · Crash report: \($0.lastPathComponent)" } ?? ""
-                    append(
-                        ConsoleLogEntry(
-                            timestamp: timestamp,
-                            level: exitCode == 0 ? .info : .error,
-                            source: "Launcher",
-                            message: "Process exited with code \(exitCode)\(suffix)"
+                    if isDisplayed {
+                        self.isProcessRunning = false
+                        self.lastExitCode = exitCode
+                        self.crashReportURL = crashReportURL
+                        let suffix = crashReportURL.map { " · Crash report: \($0.lastPathComponent)" } ?? ""
+                        append(
+                            ConsoleLogEntry(
+                                timestamp: timestamp,
+                                level: exitCode == 0 ? .info : .error,
+                                source: "Launcher",
+                                message: "Process exited with code \(exitCode)\(suffix)"
+                            )
                         )
-                    )
+                    }
                     await onExit?()
                 }
             }
-            self.isProcessRunning = false
-            self.streamTask = nil
+
+            guard let self else { return }
+            if activeAttachmentID == attachmentID {
+                isProcessRunning = false
+            }
+            streamTasks[attachmentID] = nil
         }
     }
 

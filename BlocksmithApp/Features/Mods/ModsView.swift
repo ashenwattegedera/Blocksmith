@@ -7,7 +7,7 @@ struct ModsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            filterHeader
+            controlHeader
 
             Divider()
 
@@ -38,8 +38,10 @@ struct ModsView: View {
                         installedContent
                     }
                 }
-                .padding(BlocksmithSpacing.lg)
+                .padding(.horizontal, BlocksmithSpacing.lg)
+                .padding(.vertical, BlocksmithSpacing.md)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle("Mods & Content")
         .toolbar {
@@ -50,6 +52,7 @@ struct ModsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .labelsHidden()
 
                 if viewModel.activeTab == .installed {
                     Button {
@@ -85,43 +88,166 @@ struct ModsView: View {
         .task(id: "\(viewModel.selectedInstanceID?.uuidString ?? "none")-\(viewModel.selectedKind.rawValue)") {
             await viewModel.loadInstalledContent()
         }
+        .onChange(of: viewModel.selectedKind) { _, _ in
+            Task { await viewModel.handleSearchScopeChanged() }
+        }
+        .onChange(of: viewModel.selectedProvider) { _, _ in
+            Task { await viewModel.handleSearchScopeChanged() }
+        }
     }
 
-    private var filterHeader: some View {
-        HStack(spacing: BlocksmithSpacing.md) {
-            Picker("Instance", selection: instanceBinding) {
-                if viewModel.instances.isEmpty {
-                    Text("No Instances").tag(UUID?.none)
+    private var controlHeader: some View {
+        VStack(spacing: BlocksmithSpacing.sm) {
+            HStack(spacing: BlocksmithSpacing.sm) {
+                Text("Instance")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+
+                Picker("Instance", selection: instanceBinding) {
+                    if viewModel.instances.isEmpty {
+                        Text("No Instances").tag(UUID?.none)
+                    } else {
+                        ForEach(viewModel.instances) { instance in
+                            Text(instancePickerLabel(for: instance)).tag(Optional(instance.id))
+                        }
+                    }
+                }
+                .labelsHidden()
+                .frame(minWidth: 160, idealWidth: 220, maxWidth: 280)
+
+                if let instance = viewModel.selectedInstance {
+                    StatusBadge(text: instance.gameVersion, tint: .secondary)
+                    StatusBadge(
+                        text: instance.loader?.type.displayName ?? "Vanilla",
+                        systemImage: instance.isModded ? "puzzlepiece.extension" : "cube",
+                        tint: instance.isModded ? .accentColor : .secondary
+                    )
+                }
+
+                Spacer(minLength: BlocksmithSpacing.sm)
+
+                Picker("Category", selection: $viewModel.selectedKind) {
+                    ForEach(ContentKind.allCases) { kind in
+                        Text(kind.displayName).tag(kind)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+
+            if viewModel.selectedInstance != nil {
+                if viewModel.activeTab == .browse {
+                    HStack(spacing: BlocksmithSpacing.sm) {
+                        Picker("Source", selection: $viewModel.selectedProvider) {
+                            ForEach(ModProviderType.allCases) { provider in
+                                Text(provider.displayName).tag(provider)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+
+                        searchField(
+                            prompt: "Search \(viewModel.selectedKind.displayName.lowercased())...",
+                            text: $viewModel.searchQuery,
+                            onSubmit: {
+                                Task { await viewModel.search() }
+                            }
+                        )
+
+                        Button("Search") {
+                            Task { await viewModel.search() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(viewModel.isSearching)
+                        .fixedSize()
+                    }
                 } else {
-                    ForEach(viewModel.instances) { instance in
-                        Text("\(instance.name) (\(instance.gameVersion))").tag(Optional(instance.id))
+                    HStack(spacing: BlocksmithSpacing.sm) {
+                        searchField(
+                            prompt: "Filter installed \(viewModel.selectedKind.displayName.lowercased())...",
+                            text: $viewModel.installedFilterQuery
+                        )
+
+                        Text(installedCountLabel)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+
+                        if !viewModel.installedItems.isEmpty {
+                            Button {
+                                Task { await viewModel.checkForUpdates() }
+                            } label: {
+                                if viewModel.isCheckingUpdates {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                } else {
+                                    Label("Check Updates", systemImage: "arrow.triangle.2.circlepath")
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(viewModel.isCheckingUpdates)
+                            .fixedSize()
+                        }
                     }
                 }
             }
-            .frame(maxWidth: 260)
-
-            if let instance = viewModel.selectedInstance {
-                StatusBadge(text: instance.gameVersion, tint: .secondary)
-                StatusBadge(
-                    text: instance.loader?.type.displayName ?? "Vanilla",
-                    systemImage: instance.isModded ? "puzzlepiece.extension" : "cube",
-                    tint: instance.isModded ? .accentColor : .secondary
-                )
-            }
-
-            Spacer()
-
-            Picker("Category", selection: $viewModel.selectedKind) {
-                ForEach(ContentKind.allCases) { kind in
-                    Text(kind.displayName).tag(kind)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 320)
         }
         .padding(.horizontal, BlocksmithSpacing.lg)
         .padding(.vertical, BlocksmithSpacing.sm)
-        .background(.bar)
+        .background(.quaternary.opacity(0.35))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func searchField(
+        prompt: String,
+        text: Binding<String>,
+        onSubmit: (() -> Void)? = nil
+    ) -> some View {
+        HStack(spacing: BlocksmithSpacing.xs) {
+            Image(systemName: "magnifyingglass")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            TextField(prompt, text: text)
+                .textFieldStyle(.plain)
+                .onSubmit {
+                    onSubmit?()
+                }
+
+            if !text.wrappedValue.isEmpty {
+                Button {
+                    text.wrappedValue = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Clear")
+            }
+        }
+        .padding(.horizontal, BlocksmithSpacing.xs)
+        .frame(height: 28)
+        .background(.background, in: RoundedRectangle(cornerRadius: BlocksmithRadius.sm))
+        .overlay(
+            RoundedRectangle(cornerRadius: BlocksmithRadius.sm)
+                .strokeBorder(Color.secondary.opacity(0.28), lineWidth: 1)
+        )
+    }
+
+    private func instancePickerLabel(for instance: MinecraftInstance) -> String {
+        let hasDuplicateName = viewModel.instances.filter { $0.name == instance.name }.count > 1
+        return hasDuplicateName ? "\(instance.name) (\(instance.gameVersion))" : instance.name
+    }
+
+    private var installedCountLabel: String {
+        let isFiltering = !viewModel.installedFilterQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if isFiltering {
+            return "\(viewModel.filteredInstalledItems.count) of \(viewModel.installedItems.count)"
+        }
+        return "\(viewModel.installedItems.count) installed"
     }
 
     private var instanceBinding: Binding<UUID?> {
@@ -135,31 +261,6 @@ struct ModsView: View {
 
     @ViewBuilder
     private var browseContent: some View {
-        HStack(spacing: BlocksmithSpacing.sm) {
-            Picker("Source", selection: $viewModel.selectedProvider) {
-                ForEach(ModProviderType.allCases) { provider in
-                    Text(provider.displayName).tag(provider)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 220)
-
-            TextField(
-                "Search \(viewModel.selectedKind.displayName.lowercased())...",
-                text: $viewModel.searchQuery
-            )
-            .textFieldStyle(.roundedBorder)
-            .onSubmit {
-                Task { await viewModel.search() }
-            }
-
-            Button("Search") {
-                Task { await viewModel.search() }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(viewModel.isSearching)
-        }
-
         if viewModel.selectedProvider == .curseforge && !viewModel.isSelectedProviderConfigured {
             SurfaceCard {
                 HStack(spacing: BlocksmithSpacing.sm) {
@@ -198,50 +299,129 @@ struct ModsView: View {
 
         return SurfaceCard {
             HStack(alignment: .center, spacing: BlocksmithSpacing.md) {
-                Image(systemName: iconName(for: result.kind))
-                    .font(.title2)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 40, height: 40)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: BlocksmithRadius.sm))
+                modIcon(url: result.iconURL, kind: result.kind)
 
                 VStack(alignment: .leading, spacing: BlocksmithSpacing.xxs) {
                     HStack(spacing: BlocksmithSpacing.xs) {
                         Text(result.title)
                             .font(.headline)
-                        StatusBadge(text: "by \(result.author)", tint: .secondary)
-                        StatusBadge(
-                            text: "\(result.downloadCount.formatted()) downloads",
-                            systemImage: "arrow.down.circle",
-                            tint: .secondary
-                        )
+                            .lineLimit(1)
+
+                        Text("by \(result.author)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+
+                        if isInstalled {
+                            StatusBadge(text: "Installed", systemImage: "checkmark.circle.fill", tint: .green)
+                        }
                     }
 
                     Text(result.summary)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
-                }
+                        .fixedSize(horizontal: false, vertical: true)
 
-                Spacer()
+                    HStack(spacing: BlocksmithSpacing.xs) {
+                        Label(
+                            "\(result.downloadCount.formatted(.number.notation(.compactName))) downloads",
+                            systemImage: "arrow.down.circle"
+                        )
+                        Text("·")
+                            .foregroundStyle(.tertiary)
+                        Text(result.provider.displayName)
 
-                if isInstalled {
-                    StatusBadge(text: "Installed", systemImage: "checkmark.circle.fill", tint: .green)
-                }
-
-                Button {
-                    Task { _ = await viewModel.install(result) }
-                } label: {
-                    if isInstalling {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Text(isInstalled ? "Reinstall" : "Install")
+                        if let webURL = result.webURL {
+                            Text("·")
+                                .foregroundStyle(.tertiary)
+                            Link(destination: webURL) {
+                                Image(systemName: "arrow.up.right.square")
+                            }
+                            .help("View on \(result.provider.displayName)")
+                        }
                     }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(isInstalling)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                installButton(for: result, isInstalled: isInstalled, isInstalling: isInstalling)
             }
         }
+    }
+
+    @ViewBuilder
+    private func installButton(
+        for result: ModSearchResult,
+        isInstalled: Bool,
+        isInstalling: Bool
+    ) -> some View {
+        if isInstalled {
+            Button {
+                Task { _ = await viewModel.install(result) }
+            } label: {
+                installButtonLabel(isInstalled: true, isInstalling: isInstalling)
+            }
+            .buttonStyle(.bordered)
+            .disabled(isInstalling)
+            .fixedSize()
+        } else {
+            Button {
+                Task { _ = await viewModel.install(result) }
+            } label: {
+                installButtonLabel(isInstalled: false, isInstalling: isInstalling)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(isInstalling)
+            .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private func installButtonLabel(isInstalled: Bool, isInstalling: Bool) -> some View {
+        Group {
+            if isInstalling {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Text(isInstalled ? "Reinstall" : "Install")
+            }
+        }
+        .frame(minWidth: 82)
+    }
+
+    private func modIcon(url: URL?, kind: ContentKind) -> some View {
+        Group {
+            if let url {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    default:
+                        fallbackIcon(for: kind)
+                    }
+                }
+            } else {
+                fallbackIcon(for: kind)
+            }
+        }
+        .frame(width: 48, height: 48)
+        .background(.quaternary.opacity(0.6))
+        .clipShape(RoundedRectangle(cornerRadius: BlocksmithRadius.md))
+        .overlay(
+            RoundedRectangle(cornerRadius: BlocksmithRadius.md)
+                .strokeBorder(Color.secondary.opacity(0.18), lineWidth: 1)
+        )
+    }
+
+    private func fallbackIcon(for kind: ContentKind) -> some View {
+        Image(systemName: iconName(for: kind))
+            .font(.title2)
+            .foregroundStyle(Color.accentColor)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
@@ -250,15 +430,27 @@ struct ModsView: View {
             ProgressView("Loading \(viewModel.selectedKind.displayName.lowercased())...")
                 .frame(maxWidth: .infinity, minHeight: 200)
         } else if viewModel.installedItems.isEmpty {
+            ContentUnavailableView {
+                Label("No \(viewModel.selectedKind.displayName) Installed", systemImage: iconName(for: viewModel.selectedKind))
+            } description: {
+                Text("Switch to Browse to search and install verified \(viewModel.selectedKind.displayName.lowercased()).")
+            } actions: {
+                Button("Browse \(viewModel.selectedKind.displayName)") {
+                    viewModel.activeTab = .browse
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .frame(maxWidth: .infinity, minHeight: 240)
+        } else if viewModel.filteredInstalledItems.isEmpty {
             ContentUnavailableView(
-                "No \(viewModel.selectedKind.displayName) Installed",
-                systemImage: iconName(for: viewModel.selectedKind),
-                description: Text("Switch to Browse to search and install verified \(viewModel.selectedKind.displayName.lowercased()).")
+                "No Matching \(viewModel.selectedKind.displayName)",
+                systemImage: "magnifyingglass",
+                description: Text("No installed items match \"\(viewModel.installedFilterQuery)\".")
             )
             .frame(maxWidth: .infinity, minHeight: 240)
         } else {
             LazyVStack(spacing: BlocksmithSpacing.sm) {
-                ForEach(viewModel.installedItems) { item in
+                ForEach(viewModel.filteredInstalledItems) { item in
                     installedItemRow(item)
                 }
             }
@@ -266,7 +458,9 @@ struct ModsView: View {
     }
 
     private func installedItemRow(_ item: InstalledContentItem) -> some View {
-        SurfaceCard {
+        let isUpdating = viewModel.updatingItemID == item.id
+
+        return SurfaceCard {
             HStack(spacing: BlocksmithSpacing.md) {
                 Toggle("", isOn: Binding(
                     get: { item.isEnabled },
@@ -276,11 +470,13 @@ struct ModsView: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .controlSize(.small)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: BlocksmithSpacing.xxs) {
                     HStack(spacing: BlocksmithSpacing.xs) {
                         Text(item.displayName)
                             .font(.headline)
+                            .lineLimit(1)
                             .foregroundStyle(item.isEnabled ? .primary : .secondary)
 
                         if !item.isEnabled {
@@ -292,24 +488,46 @@ struct ModsView: View {
                         }
                     }
 
-                    Text(item.filename)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.tertiary)
-                }
+                    HStack(spacing: BlocksmithSpacing.xs) {
+                        Text(item.filename)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
 
-                Spacer()
+                        Text("·")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+
+                        Text(ByteCountFormatter.string(fromByteCount: item.fileSizeBytes, countStyle: .file))
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                            .fixedSize()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 if let update = item.availableUpdate {
-                    Button("Update to \(update.versionNumber)") {
+                    Button {
                         Task { _ = await viewModel.update(item) }
+                    } label: {
+                        if isUpdating {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Text("Update to \(update.versionNumber)")
+                        }
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(viewModel.updatingItemID != nil)
+                    .fixedSize()
                 }
 
                 Button("Remove", role: .destructive) {
                     Task { await viewModel.remove(item) }
                 }
+                .buttonStyle(.bordered)
+                .fixedSize()
             }
         }
     }

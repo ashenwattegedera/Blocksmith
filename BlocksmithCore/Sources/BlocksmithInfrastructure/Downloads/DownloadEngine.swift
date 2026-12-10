@@ -4,9 +4,15 @@ import BlocksmithDomain
 /// Actor-isolated concurrent download engine backed by `HTTPClient` with SHA-1 verification,
 /// bounded concurrency, exponential backoff retries, cache short-circuiting, and atomic commits.
 public actor DownloadEngine: Downloading {
+    /// A shared transfer for one destination file and the callers currently awaiting it.
+    ///
+    /// The transfer task delivers its result to every registered waiter and removes the entry
+    /// itself, on the actor, the moment it finishes. A finished (and especially a failed)
+    /// transfer can therefore never be picked up by a later request for the same destination.
     private struct InFlightEntry {
-        let task: Task<DownloadResult, Error>
-        var waiters: Int
+        let id: UUID
+        let task: Task<Void, Never>
+        var waiters: [UUID: CheckedContinuation<DownloadResult, Error>]
     }
 
     private let httpClient: HTTPClient
@@ -155,47 +161,82 @@ public actor DownloadEngine: Downloading {
         }
 
         let key = request.destinationURL.standardizedFileURL
-        let task: Task<DownloadResult, Error>
-        if var existing = inFlightEntries[key] {
-            existing.waiters += 1
-            inFlightEntries[key] = existing
-            task = existing.task
-        } else {
-            let newTask = Task<DownloadResult, Error> {
-                try await self.performVerifiedDownloadWithRetries(
+        let waiterID = UUID()
+
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                // Cancellation that happened before this waiter registered is observed here;
+                // later cancellation is handled by `cancelWaiter`.
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                registerWaiter(
+                    waiterID,
+                    continuation: continuation,
+                    key: key,
                     request: request,
                     progressHandler: progressHandler
                 )
             }
-            inFlightEntries[key] = InFlightEntry(task: newTask, waiters: 1)
-            task = newTask
-        }
-
-        return try await withTaskCancellationHandler {
-            let result = try await task.value
-            releaseWaiter(for: key)
-            return result
         } onCancel: {
             Task {
-                await self.handleWaiterCancellation(for: key)
+                await self.cancelWaiter(waiterID, key: key)
             }
         }
     }
 
-    private func releaseWaiter(for key: URL) {
-        guard var entry = inFlightEntries[key] else { return }
-        entry.waiters -= 1
-        if entry.waiters <= 0 {
-            inFlightEntries.removeValue(forKey: key)
-        } else {
-            inFlightEntries[key] = entry
+    /// Attaches a waiter to the in-flight transfer for `key`, starting one if none exists.
+    private func registerWaiter(
+        _ waiterID: UUID,
+        continuation: CheckedContinuation<DownloadResult, Error>,
+        key: URL,
+        request: DownloadRequest,
+        progressHandler: (@Sendable (DownloadTransferState, Int64, Int64?) -> Void)?
+    ) {
+        if var existing = inFlightEntries[key] {
+            existing.waiters[waiterID] = continuation
+            inFlightEntries[key] = existing
+            return
+        }
+
+        let entryID = UUID()
+        let task = Task {
+            let result: Result<DownloadResult, Error>
+            do {
+                result = .success(
+                    try await self.performVerifiedDownloadWithRetries(
+                        request: request,
+                        progressHandler: progressHandler
+                    )
+                )
+            } catch {
+                result = .failure(error)
+            }
+            self.completeEntry(entryID: entryID, key: key, with: result)
+        }
+        inFlightEntries[key] = InFlightEntry(id: entryID, task: task, waiters: [waiterID: continuation])
+    }
+
+    /// Removes the finished transfer and resumes every waiter still attached to it.
+    private func completeEntry(entryID: UUID, key: URL, with result: Result<DownloadResult, Error>) {
+        guard let entry = inFlightEntries[key], entry.id == entryID else { return }
+        inFlightEntries.removeValue(forKey: key)
+        for continuation in entry.waiters.values {
+            continuation.resume(with: result)
         }
     }
 
-    private func handleWaiterCancellation(for key: URL) {
-        guard var entry = inFlightEntries[key] else { return }
-        entry.waiters -= 1
-        if entry.waiters <= 0 {
+    /// Resumes a cancelled waiter immediately; cancels the transfer once nobody is waiting for it.
+    private func cancelWaiter(_ waiterID: UUID, key: URL) {
+        guard var entry = inFlightEntries[key],
+              let continuation = entry.waiters.removeValue(forKey: waiterID) else {
+            // Already resumed (transfer finished) or never registered (cancelled beforehand).
+            return
+        }
+        continuation.resume(throwing: CancellationError())
+
+        if entry.waiters.isEmpty {
             entry.task.cancel()
             inFlightEntries.removeValue(forKey: key)
         } else {

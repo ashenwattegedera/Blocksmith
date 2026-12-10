@@ -125,6 +125,7 @@ The download engine is an infrastructure actor conforming to `Downloading`:
 - **Cache Short-Circuit:** Before opening a network connection, verify whether the destination path already exists with a matching SHA-1 hash and expected byte size.
 - **Temporary Files & Atomic Replacement:** Stream downloads to `<storageRoot>/staging/<transfer-uuid>.part`, compute SHA-1 + size, and atomically move into the final destination (`cache/`, `libraries/`, `assets/objects/`, `versions/`).
 - **Retry Policy:** Transient network errors (`URLError.timedOut`, `networkConnectionLost`, HTTP `429` / `5xx`) retry up to 3 times with exponential backoff + jitter (respecting `Retry-After` if provided). Checksum mismatches retry once before failing with `DownloadError.checksumMismatch`.
+- **In-Flight Deduplication:** Concurrent requests for the same destination share one transfer. The transfer removes itself from the in-flight table the moment it finishes, so a later retry or mirror fallback for the same destination always performs a fresh network request. A cancelled caller stops waiting immediately; the shared transfer is cancelled only when no caller is left waiting for it.
 - **Progress & Cancellation:** Publishes `AsyncStream<DownloadBatchProgress>` for UI binding and responds immediately to `Task.cancel()`.
 
 ### 5.3 Java Runtime Resolver
@@ -174,7 +175,7 @@ Each mod loader implements `ModLoaderInstalling` and registers in `ModLoaderRegi
 
 - `VanillaInstaller` (identity / baseline Mojang profile)
 - `FabricInstaller` (**first loader implemented** — consumes Fabric Meta v2 JSON endpoints returning launcher-ready inherited profiles)
-- `ForgeInstaller` & `NeoForgeInstaller` (separate adapters due to installer processor / metadata differences)
+- `ForgeInstaller` & `NeoForgeInstaller` (separate adapters due to installer processor / metadata differences). Because installer processors run as code, the installer JAR must match the `.sha1` published beside it on the Maven repository before it is extracted (missing or malformed checksums fail closed), and every processor `outputs` entry is checked against its declared SHA-1 after the processor exits. Output paths must resolve inside the libraries or extracted installer directory, and their hashes must be valid SHA-1 digests.
 - `QuiltInstaller` (Quilt Meta adapter)
 
 ### 5.6 Mod & Modpack Provider Architecture
@@ -182,6 +183,11 @@ Each mod loader implements `ModLoaderInstalling` and registers in `ModLoaderRegi
 - `ModpackProvider` protocol abstracts search, version lookup, and archive download across **Modrinth** (`.mrpack`), **CurseForge**, **local ZIP archives**, and **Prism/MultiMC instance archives**.
 - Individual mod management prioritizes **Modrinth** first, followed by **CurseForge**.
 - Provider API keys (e.g., CurseForge) are never embedded as unencrypted secrets in public client binaries without following provider terms and build configuration rules; downloaded archives and mod JARs must pass hash verification before extraction or placement into `mods/`.
+- `.mrpack` file downloads follow the Modrinth format specification: only HTTPS URLs on `cdn.modrinth.com`, `github.com`, `raw.githubusercontent.com`, and `gitlab.com` are used (no embedded credentials, no port other than 443), and every file must declare a `sha1` or `sha512` hash.
+
+### 5.6.1 Metadata Path Safety
+
+Version, loader, and asset metadata are treated as untrusted input wherever they become file paths. `MinecraftVersionMerger` rejects library and native `path` values that are absolute or contain `..`/backslashes, and version or asset index IDs that are not a single path component (`MinecraftError.unsafeArtifactPath`). Asset object hashes must decode as 40-character hex SHA-1 digests. Forge processor tokens relative to the installer (`/...`) are validated the same way.
 
 ### 5.7 Authentication & Security Architecture
 
@@ -335,6 +341,6 @@ Every PR and AI coding prompt must preserve these non-negotiable invariants:
 | **4. Selected Java version is incompatible** | `JavaRuntimeResolver` compares detected `majorVersion` against Mojang metadata's `javaVersion.majorVersion` and blocks/warns before spawning `java`, preventing cryptic `UnsupportedClassVersionError` crashes. |
 | **5. Two instances installed simultaneously** | Shared cache paths use actor-coordinated in-flight deduplication keyed by destination URL/SHA-1 so two concurrent installs do not corrupt or double-download the same library or asset object. |
 | **6. User closes Blocksmith during active download** | `AppState` tracks active tasks; window/app termination prompts the user if an installation is running and cancels `Task` handles cleanly so `.part` and `staging/` files do not corrupt committed state. |
-| **7. Minecraft crashes (non-zero exit)** | `JavaProcessManager` captures exit status, preserves `stdout`/`stderr` buffer, detects new files in `minecraft/crash-reports/`, and presents a non-destructive crash banner in Console/Library. |
+| **7. Minecraft crashes (non-zero exit)** | `JavaProcessManager` captures exit status, preserves `stdout`/`stderr` buffer, detects new files in `minecraft/crash-reports/`, and presents a non-destructive crash banner in Console/Library. Process supervision (log writing, exit detection, unregistering) continues even when the Console stops listening, for example after another instance is launched. The live event stream buffers at most 10,000 undelivered events (oldest dropped first); the log file always keeps every line. |
 | **8. User deletes an instance while running** | `InstanceCoordinator.deleteInstance(id:)` checks `ProcessRegistry.isRunning(id)` and blocks deletion with a clear error (requiring the user to stop the running game first). |
 | **9. Invalid or corrupt mod loader metadata** | `ModLoaderInstalling` validates JSON schema, required `mainClass`, and `inheritsFrom` target existence in memory before touching `instance.json` or `metadata/`. |

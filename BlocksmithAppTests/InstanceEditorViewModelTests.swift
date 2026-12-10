@@ -108,6 +108,21 @@ final class InstanceEditorViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.availableLoaderVersions.isEmpty)
         XCTAssertFalse(viewModel.hasLoaderOrVersionChanges)
     }
+
+    func testEditorTabDefaultsAndMetadata() {
+        let original = MinecraftInstance(name: "Vanilla", gameVersion: "1.21.4")
+        let viewModel = InstanceEditorViewModel(
+            instance: original,
+            instanceCoordinator: MockInstanceCoordinator(initial: [original])
+        )
+
+        XCTAssertEqual(viewModel.selectedTab, .general)
+        XCTAssertEqual(InstanceEditorTab.allCases.count, 6)
+        for tab in InstanceEditorTab.allCases {
+            XCTAssertFalse(tab.title.isEmpty)
+            XCTAssertFalse(tab.systemImage.isEmpty)
+        }
+    }
 }
 
 private struct MockEditorModLoaderCoordinator: ModLoaderCoordinating {

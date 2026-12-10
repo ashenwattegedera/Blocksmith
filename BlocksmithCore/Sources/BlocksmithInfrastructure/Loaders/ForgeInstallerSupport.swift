@@ -44,6 +44,15 @@ struct ForgeInstallerSupport: Sendable {
             throw LoaderError.httpFailure(loader: loader, statusCode: response.statusCode)
         }
 
+        // The installer's processors are executed as code, so the archive must match the
+        // checksum published next to it on the Maven repository before it is extracted.
+        try await verifyPublishedSHA1(
+            of: response.data,
+            artifactURL: installerURL,
+            artifactName: installerFileName,
+            loader: loader
+        )
+
         let installerArchiveURL = stagingDirectoryURL.appendingPathComponent(installerFileName, isDirectory: false)
         let extractedDirURL = stagingDirectoryURL.appendingPathComponent("installer", isDirectory: true)
         do {
@@ -71,6 +80,9 @@ struct ForgeInstallerSupport: Sendable {
 
         let trimmedJSON = installProfile.json?.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let relativeVersionJSONPath = (trimmedJSON?.isEmpty == false) ? trimmedJSON! : "version.json"
+        guard ArchivePathValidator.isSafeRelativePath(relativeVersionJSONPath) else {
+            throw LoaderError.invalidMetadata(loader: loader, reason: "Unsafe version JSON path \(relativeVersionJSONPath).")
+        }
         let versionJSONURL = relativeVersionJSONPath
             .split(separator: "/")
             .map(String.init)
@@ -194,7 +206,99 @@ struct ForgeInstallerSupport: Sendable {
                         : details
                 )
             }
+
+            try verifyProcessorOutputs(invocation.outputs, mainClass: mainClass, loader: loader)
         }
+    }
+
+    // MARK: - Integrity
+
+    /// Downloads `<artifactURL>.sha1` and compares it against the SHA-1 of `data`.
+    ///
+    /// Fails closed: a missing or malformed checksum file is treated as an integrity failure.
+    private func verifyPublishedSHA1(
+        of data: Data,
+        artifactURL: URL,
+        artifactName: String,
+        loader: LoaderConfiguration.LoaderType
+    ) async throws {
+        let checksumURL = artifactURL.appendingPathExtension("sha1")
+        let checksumResponse: HTTPResponse
+        do {
+            checksumResponse = try await httpClient.data(for: HTTPRequest(url: checksumURL))
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw LoaderError.integrityCheckFailed(
+                loader: loader,
+                artifact: artifactName,
+                reason: "Unable to download published checksum: \(error.localizedDescription)"
+            )
+        }
+
+        guard (200..<300).contains(checksumResponse.statusCode) else {
+            throw LoaderError.integrityCheckFailed(
+                loader: loader,
+                artifact: artifactName,
+                reason: "Published checksum unavailable (HTTP \(checksumResponse.statusCode))."
+            )
+        }
+
+        guard let expectedSHA1 = Self.parseSHA1ChecksumFile(checksumResponse.data) else {
+            throw LoaderError.integrityCheckFailed(
+                loader: loader,
+                artifact: artifactName,
+                reason: "Published checksum file is malformed."
+            )
+        }
+
+        let actualSHA1 = SHA1Digest.hex(of: data)
+        guard actualSHA1 == expectedSHA1 else {
+            throw LoaderError.integrityCheckFailed(
+                loader: loader,
+                artifact: artifactName,
+                reason: "Expected SHA-1 \(expectedSHA1) but downloaded \(actualSHA1)."
+            )
+        }
+    }
+
+    /// Verifies every declared processor output exists and matches its expected SHA-1.
+    private func verifyProcessorOutputs(
+        _ outputs: [String: String],
+        mainClass: String,
+        loader: LoaderConfiguration.LoaderType
+    ) throws {
+        for (outputPath, expectedSHA1) in outputs.sorted(by: { $0.key < $1.key }) {
+            let outputURL = URL(fileURLWithPath: outputPath)
+            guard let data = try? Data(contentsOf: outputURL) else {
+                throw LoaderError.integrityCheckFailed(
+                    loader: loader,
+                    artifact: outputURL.lastPathComponent,
+                    reason: "Processor \(mainClass) did not produce \(outputPath)."
+                )
+            }
+            let actualSHA1 = SHA1Digest.hex(of: data)
+            guard actualSHA1 == expectedSHA1 else {
+                throw LoaderError.integrityCheckFailed(
+                    loader: loader,
+                    artifact: outputURL.lastPathComponent,
+                    reason: "Processor \(mainClass) output expected SHA-1 \(expectedSHA1) but produced \(actualSHA1)."
+                )
+            }
+        }
+    }
+
+    /// Parses a Maven `.sha1` file (`<hex>` or `<hex>  <filename>`) into a lowercase 40-character digest.
+    static func parseSHA1ChecksumFile(_ data: Data) -> String? {
+        guard let text = String(data: data, encoding: .utf8),
+              let token = text.split(whereSeparator: { $0.isWhitespace }).first else {
+            return nil
+        }
+        let digest = token.lowercased()
+        guard digest.count == 40, digest.allSatisfy(\.isHexDigit) else {
+            return nil
+        }
+        return digest
     }
 
     private func validateAndExtractArchive(
