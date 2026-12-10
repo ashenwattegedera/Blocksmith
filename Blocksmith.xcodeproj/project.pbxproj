@@ -20,7 +20,6 @@
 		B10000200000000000000008 /* NewInstanceSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000100000000000000008 /* NewInstanceSheet.swift */; };
 		B10000200000000000000009 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000100000000000000009 /* SettingsViewModel.swift */; };
 		B1000020000000000000000A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000A /* SettingsView.swift */; };
-		B1000020000000000000000B /* FeaturePlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000B /* FeaturePlaceholderView.swift */; };
 		B1000020000000000000000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000C /* Assets.xcassets */; };
 		B1000020000000000000000D /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = B1000010000000000000000D /* AppIcon.icon */; };
 		B30000200000000000000001 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000100000000000000001 /* DesignTokens.swift */; };
@@ -87,7 +86,6 @@
 		B10000100000000000000008 /* NewInstanceSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewInstanceSheet.swift; sourceTree = "<group>"; };
 		B10000100000000000000009 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModel.swift; sourceTree = "<group>"; };
 		B1000010000000000000000A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
-		B1000010000000000000000B /* FeaturePlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeaturePlaceholderView.swift; sourceTree = "<group>"; };
 		B1000010000000000000000C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B1000010000000000000000D /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		B30000100000000000000001 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
@@ -201,7 +199,6 @@
 				B30000040000000000000005 /* Accounts */,
 				B30000040000000000000006 /* Mods */,
 				B10000040000000000000006 /* Settings */,
-				B10000040000000000000007 /* Common */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -228,14 +225,6 @@
 				B1000010000000000000000A /* SettingsView.swift */,
 			);
 			path = Settings;
-			sourceTree = "<group>";
-		};
-		B10000040000000000000007 /* Common */ = {
-			isa = PBXGroup;
-			children = (
-				B1000010000000000000000B /* FeaturePlaceholderView.swift */,
-			);
-			path = Common;
 			sourceTree = "<group>";
 		};
 		B30000040000000000000001 /* DesignSystem */ = {
@@ -443,7 +432,6 @@
 				B10000200000000000000008 /* NewInstanceSheet.swift in Sources */,
 				B10000200000000000000009 /* SettingsViewModel.swift in Sources */,
 				B1000020000000000000000A /* SettingsView.swift in Sources */,
-				B1000020000000000000000B /* FeaturePlaceholderView.swift in Sources */,
 				B30000200000000000000001 /* DesignTokens.swift in Sources */,
 				B30000200000000000000002 /* StatusBadge.swift in Sources */,
 				B30000200000000000000003 /* SurfaceCard.swift in Sources */,
@@ -563,7 +551,7 @@
 				INFOPLIST_FILE = BlocksmithApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Blocksmith;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Ashen Wattegedera. MIT License.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -593,7 +581,7 @@
 				INFOPLIST_FILE = BlocksmithApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Blocksmith;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Ashen Wattegedera. MIT License.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

@@ -14,10 +14,6 @@ on:
         description: 'Build universal (arm64 + x86_64) artifacts'
         type: boolean
         default: false
-      prerelease:
-        description: 'Mark GitHub Release as prerelease (tag triggers only)'
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -78,7 +74,12 @@ jobs:
           else
             VERSION="${{ inputs.version }}"
           fi
+          IS_PRERELEASE="false"
+          if [[ "$VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
 
       - name: Import Developer ID certificate (optional)
         if: env.MACOS_CERT_P12_BASE64 != '' && env.MACOS_CERT_PASSWORD != ''
@@ -136,12 +137,44 @@ jobs:
             build/release/*.zip
             build/release/SHA256SUMS.txt
 
+      - name: Generate release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          DEVELOPER_ID_APPLICATION: ${{ secrets.DEVELOPER_ID_APPLICATION }}
+        run: |
+          if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
+            cat <<'EOF' > build/release/RELEASE_NOTES.md
+          ### macOS Installation
+          This build is signed with an Apple Developer ID certificate and notarized for macOS. Download either the `.dmg` or `.zip` below and drag **Blocksmith.app** to `/Applications`.
+
+          - Modrinth mod & modpack browsing works out of the box with no extra configuration.
+          - Verify downloads anytime with `shasum -a 256 -c SHA256SUMS.txt`.
+          EOF
+          else
+            cat <<'EOF' > build/release/RELEASE_NOTES.md
+          ### macOS Installation (Ad-Hoc Signed Build)
+          This release is ad-hoc signed without Apple Developer ID notarization, so macOS Gatekeeper may warn on first launch. To open **Blocksmith.app**:
+
+          1. Drag `Blocksmith.app` into `/Applications` and attempt to open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**, or run:
+             ```bash
+             xattr -dr com.apple.quarantine /Applications/Blocksmith.app
+             ```
+          2. See [`Documentation/TROUBLESHOOTING.md`](Documentation/TROUBLESHOOTING.md) for more details.
+
+          **Notes:**
+          - Because this build is ad-hoc signed, macOS Login Keychain may prompt once per update to access saved account tokens (tracked in [#18](https://github.com/ashenwattegedera/Blocksmith/issues/18)).
+          - Modrinth browsing works out of the box; CurseForge browsing requires a build-time or environment `BLOCKSMITH_CURSEFORGE_API_KEY`.
+          - Verify downloads anytime with `shasum -a 256 -c SHA256SUMS.txt`.
+          EOF
+          fi
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          body_path: build/release/RELEASE_NOTES.md
           generate_release_notes: true
-          prerelease: ${{ inputs.prerelease || false }}
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
           files: |
             build/release/*.dmg
             build/release/*.zip

@@ -13,6 +13,7 @@ Apple Silicon first, built around macOS interface conventions, strict module bou
 [![Architecture](https://img.shields.io/badge/Apple%20Silicon-arm64%20first-34C759?style=flat-square)](#architecture)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Apple%20Frameworks%20Only-5856D6?style=flat-square)](#technology-stack)
 [![Milestones](https://img.shields.io/badge/Progress-M1%E2%80%93M11%20Complete-0A84FF?style=flat-square)](#milestone-progress)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
 </div>
 
@@ -22,7 +23,7 @@ Apple Silicon first, built around macOS interface conventions, strict module bou
 
 - **Current Phase:** **M1–M11 Complete** — Full launcher, authentication, mod loaders, mod/modpack management, and macOS release packaging
 - **Current Version:** `v1.0.0` ([CHANGELOG.md](CHANGELOG.md))
-- **Verified Baseline:** **153 `BlocksmithCore` tests** (domain, infrastructure, application, integration) + **32 `BlocksmithAppTests`** passing with Swift 6 strict concurrency
+- **Verified Baseline:** **153 `BlocksmithCore` tests** (domain, infrastructure, application, integration) + **38 `BlocksmithAppTests`** passing with Swift 6 strict concurrency
 
 ---
 
@@ -48,7 +49,7 @@ Blocksmith follows a strict **layered modular monolith** separating pure domain 
 ```mermaid
 flowchart TB
     subgraph App["BlocksmithApp (macOS 14+ / SwiftUI + @Observable)"]
-        Views["Views & ViewModels (No FileManager / AppKit / Infrastructure imports)"]
+        Views["Views & ViewModels (No FileManager / Infrastructure imports)"]
         DI["AppDependencies (Composition Root — imports BlocksmithInfrastructure)"]
     end
 
@@ -69,7 +70,7 @@ flowchart TB
 - **`BlocksmithDomain`** imports `Foundation` only — zero UI, networking, Keychain, or process dependencies.
 - **`BlocksmithApplication`** imports `Foundation` and `BlocksmithDomain` only.
 - **`BlocksmithInfrastructure`** implements domain protocols (`HTTPClient`, `Downloading`, `InstanceRepository`, `ModProviding`, `ModpackProvider`, `ModpackArchiveHandling`, `ModLoaderInstalling`, `MinecraftAuthenticating`, `JavaProcessManaging`) and never leaks concrete types upward.
-- **`BlocksmithApp`** imports `BlocksmithInfrastructure` **only** inside `AppDependencies.swift` and contains zero `AppKit` or direct `FileManager` calls.
+- **`BlocksmithApp`** imports `BlocksmithInfrastructure` **only** inside `AppDependencies.swift` and contains zero direct `FileManager` calls (minimal `AppKit` usage is limited to macOS clipboard and system colors in `AccountsView`).
 
 ---
 
@@ -190,6 +191,12 @@ Blocksmith/
 
 ## Git & Commit Workflow
 
-- **Branches:** `main` (milestone-gated releases) ← `feature/<scope>` / `fix/<scope>`
+- **Branches:** `main` (milestone-tagged releases) ← `develop` (integration) ← `feature/<scope>` / `fix/<scope>`
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/) — e.g. `feat(modpacks): implement ModpackCoordinator for import, export, and update diffing`, `docs(readme): beautify README with rendered app icon and updated M10 status`.
 - See [Implementation Roadmap](Documentation/ROADMAP.md) for milestone verification gates.
+
+---
+
+## License
+
+Blocksmith is open-source software licensed under the [MIT License](LICENSE).
